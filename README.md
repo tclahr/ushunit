@@ -48,16 +48,16 @@ A *test suite* is a collection of test cases. It is used to aggregate tests that
 
 ### Test discovery
 
-ushunit finds the tests of a test case by scanning its text for function definitions whose name starts with ```test``` and that are written with ```()``` at the beginning of a line (optionally indented with spaces):
+ushunit finds the tests of a test case by scanning its text for function definitions whose name starts with ```test``` and that are written with ```()``` at the beginning of a line (optionally indented with spaces and/or tabs):
 
 ```sh
 test_something()        # found
   testSomethingElse ()  # found
+	test_tab_indented()   # found
 function test_bash()    # found (only for shells that support the 'function' keyword)
-	test_tab_indented()   # NOT found (indented with a tab)
 ```
 
-Tests run in the order they are defined in the file. A function defined twice is run twice.
+Tests run in the order they are defined in the file. A test defined more than once runs only once, at the position of its first definition, using its last definition (the one the shell keeps when the file is loaded).
 
 ***
 

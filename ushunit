@@ -673,8 +673,11 @@ _ushunit_log_msg()
 
 # List the test functions defined in a test file, one per line.
 # Tests are discovered by scanning the file text for function definitions
-# whose name starts with 'test'. When a filter is given, only the test names
-# matching that extended regular expression (anywhere in the name) are listed.
+# whose name starts with 'test'. A test defined more than once is listed once,
+# at the position of its first definition (the test file is sourced, so the
+# last definition is the one that runs). When a filter is given, only the test
+# names matching that extended regular expression (anywhere in the name) are
+# listed.
 # Arguments:
 #   string test_file: path to the test file
 #   string filter: extended regex to filter test names [optional]
@@ -685,13 +688,28 @@ _ushunit_list_tests()
   __ushunit_lt_test_file="${1:-}"
   __ushunit_lt_filter="${2:-}"
 
-  # strip the optional 'function' keyword, indentation and everything from
-  # '()' onwards, leaving only the function name
+  # strip the indentation, the optional 'function' keyword and everything
+  # from '()' onwards, leaving only the function name
   __ushunit_lt_tests=`grep -E "${__USHUNIT_TEST_FUNCTION_NAME_REGEX}" "${__ushunit_lt_test_file}" \
-                        | sed -e 's|^ *function||' \
-                              -e 's|^ *||' \
+                        | sed -e "s|^[ ${__USHUNIT_TAB}]*||" \
+                              -e "s|^function[ ${__USHUNIT_TAB}][ ${__USHUNIT_TAB}]*||" \
                               -e 's|().*||' \
-                              -e 's| *$||'`
+                              -e "s|[ ${__USHUNIT_TAB}]*$||"`
+
+  # remove duplicates, keeping the order of the first definitions
+  __ushunit_lt_seen=" "
+  __ushunit_lt_unique=""
+  for __ushunit_lt_test in ${__ushunit_lt_tests}; do
+    case "${__ushunit_lt_seen}" in
+      *" ${__ushunit_lt_test} "*) ;;
+      *)
+        __ushunit_lt_seen="${__ushunit_lt_seen}${__ushunit_lt_test} "
+        __ushunit_lt_unique="${__ushunit_lt_unique}${__ushunit_lt_unique:+
+}${__ushunit_lt_test}"
+        ;;
+    esac
+  done
+  __ushunit_lt_tests="${__ushunit_lt_unique}"
 
   if [ -z "${__ushunit_lt_tests}" ]; then
     return 0
@@ -913,8 +931,11 @@ export PATH
 # global vars
 __USHUNIT_VERSION="2.0.0"
 # test functions: name starting with "test" followed by "()", at the start of
-# a line indented with spaces only, optionally with the "function" keyword
-__USHUNIT_TEST_FUNCTION_NAME_REGEX="^ *function test.*\(\)|^ *test.*\(\)"
+# a line (indented with spaces and/or tabs), optionally with the "function"
+# keyword. A literal tab is used because "\t" and [[:blank:]] are not
+# portable to every grep and sed.
+__USHUNIT_TAB=`printf '\t'`
+__USHUNIT_TEST_FUNCTION_NAME_REGEX="^[ ${__USHUNIT_TAB}]*(function[ ${__USHUNIT_TAB}]+)?test.*\(\)"
 __USHUNIT_DEBUG_MODE=false
 __USHUNIT_LOG_FILE="debug.log"
 __USHUNIT_STATS_FILE="stats"

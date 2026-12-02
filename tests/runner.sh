@@ -505,3 +505,30 @@ test_runner_avoids_syntax_missing_in_bourne_shell()
     | grep -v -E '^[0-9]+:[[:space:]]*#'`
   assertNull "${__rn_bad}"
 }
+
+test_tab_indented_tests_are_discovered()
+{
+  __rn_tab=`printf '\t'`
+  _rn_fixture f.sh \
+    "${__rn_tab}test_tab() { assertEquals a a; }" \
+    "  ${__rn_tab}test_mixed${__rn_tab}() { assertEquals a a; }"
+  _rn_run ./f.sh
+  assertEquals 0 "${__rn_rc}"
+  assertContains "${__rn_out}" "1..2"
+  assertContains "${__rn_out}" "ok 1 - test_tab"
+  assertContains "${__rn_out}" "ok 2 - test_mixed"
+}
+
+test_duplicate_test_definitions_run_once()
+{
+  # the file is sourced, so the last definition is the one that runs
+  _rn_fixture f.sh \
+    'test_dup() { assertEquals a b; }' \
+    'test_other() { assertEquals a a; }' \
+    'test_dup() { assertEquals a a; }'
+  _rn_run ./f.sh
+  assertEquals 0 "${__rn_rc}"
+  assertContains "${__rn_out}" "1..2"
+  assertContains "${__rn_out}" "ok 1 - test_dup"
+  assertContains "${__rn_out}" "ok 2 - test_other"
+}
