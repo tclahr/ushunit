@@ -1,5 +1,5 @@
 #!/bin/sh
-# shellcheck disable=SC2317
+# shellcheck disable=SC2317,SC2329
 
 oneTimeSetUp()
 {
@@ -108,4 +108,49 @@ test_assertDirectoryNotExists()
 {
   assertDirectoryNotExists "${USHUNIT_TEMP_DIR}/directory-not-exists"
   assertDirectoryNotExists "custom message" "${USHUNIT_TEMP_DIR}/directory-not-exists"
+}
+
+test_assertContains_content_starting_with_dash()
+{
+  assertContains "a -x b" "-x"
+  assertNotContains "a b" "-x"
+}
+
+test_assertContains_container_with_echo_special_chars()
+{
+  assertContains "-n" "-n"
+  assertContains 'a\cb' 'cb'
+}
+
+test_assertFileContains_content_starting_with_dash()
+{
+  printf "a -x b\n" >"${USHUNIT_TEMP_DIR}/dash-file"
+  assertFileContains "${USHUNIT_TEMP_DIR}/dash-file" "-x"
+  assertFileNotContains "${USHUNIT_TEMP_DIR}/dash-file" "-y"
+}
+
+test_commandExists()
+{
+  assertTrue "commandExists ls"
+  assertFalse "commandExists ushunit_nonexistent_command"
+}
+
+test_commandExists_does_not_evaluate_argument()
+{
+  commandExists "ls; touch ${USHUNIT_TEMP_DIR}/injected"
+  assertEquals 1 "$?"
+  assertFileNotExists "${USHUNIT_TEMP_DIR}/injected"
+}
+
+test_assertContains_multiline_content_is_matched_literally()
+{
+  # grep -F would treat each line of the content as an alternative pattern
+  assertFalse 'assertContains "abc" "a
+z"'
+  assertTrue 'assertNotContains "abc" "a
+z"'
+  assertContains "x
+abc
+y" "abc
+y"
 }

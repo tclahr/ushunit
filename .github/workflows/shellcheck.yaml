@@ -1,16 +1,28 @@
 name: ShellCheck
 
 on:
-  pull_request:
+  push:
     branches:
-      - develop
       - main
     paths:
       - 'ushunit'
       - 'tests/**'
-      
+      - '.github/workflows/shellcheck.yaml'
+
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'ushunit'
+      - 'tests/**'
+      - '.github/workflows/shellcheck.yaml'
+
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
+
+# least privilege for the GITHUB_TOKEN
+permissions:
+  contents: read
 
 jobs:
   shellcheck:
@@ -19,10 +31,10 @@ jobs:
 
     steps:
       - name: Clone ushunit repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           path: ushunit
 
       - name: Run ShellCheck
-        uses: ludeeus/action-shellcheck@master
+        uses: ludeeus/action-shellcheck@00cae500b08a931fb5698e11e79bfbd38e612a38 # 2.0.0
       

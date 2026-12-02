@@ -24,6 +24,18 @@ ushunit runs on any Unix-like system (regardless of the processor architecture).
 
 ***
 
+## 📦 Installation
+
+ushunit is a single shell script with no dependencies other than a Bourne-compatible shell and standard Unix tools (`grep`, `sed`, `expr` and, when available, `mktemp`). Copy the `ushunit` file anywhere and make it executable:
+
+```sh
+git clone https://github.com/tclahr/ushunit.git
+cd ushunit
+./ushunit --version
+```
+
+***
+
 ## 📄 Concepts
 
 ### Test case
@@ -33,6 +45,19 @@ A *test case* is the individual unit of testing. It is represented by a shell sc
 ### Test suite
 
 A *test suite* is a collection of test cases. It is used to aggregate tests that should be executed together.
+
+### Test discovery
+
+ushunit finds the tests of a test case by scanning its text for function definitions whose name starts with ```test``` and that are written with ```()``` at the beginning of a line (optionally indented with spaces and/or tabs):
+
+```sh
+test_something()        # found
+  testSomethingElse ()  # found
+	test_tab_indented()   # found
+function test_bash()    # found (only for shells that support the 'function' keyword)
+```
+
+Tests run in the order they are defined in the file. A test defined more than once runs only once, at the position of its first definition, using its last definition (the one the shell keeps when the file is loaded).
 
 ***
 
@@ -64,7 +89,7 @@ $ ./ushunit /my_test_suite/my_first_test_case.sh
 1..2
 ok 1 - test_assertEquals_success
 ok 2 - testAssertNotEqualsSuccess
-# Ran 2 tests. Passed: 2. Failed: 0. Skipped: 0.
+# Ran 2 tests (2 asserts). Passed: 2 (2 asserts). Failed: 0 (0 asserts). Skipped: 0.
 ```
 
 Running the unit test to test all test cases within the test suite should give the following results.
@@ -91,11 +116,11 @@ ok 1 - test_assertEquals_success
 ok 2 - testAssertNotEqualsSuccess
 ok 3 - test_root_user_exists
 ok 4 - test_string_not_empty
-# Ran 4 tests. Passed: 4. Failed: 0. Skipped: 0.
+# Ran 4 tests (4 asserts). Passed: 4 (4 asserts). Failed: 0 (0 asserts). Skipped: 0.
 ```
 
 You might also want to run only specific tests, you may do so with the -f option.
-This option accepts a regex pattern as a parameter and filters test functions against this pattern.
+This option accepts an extended regex pattern as a parameter and runs only the test functions whose name matches this pattern (anywhere in the name).
 
 ```sh
 #!/bin/sh
@@ -110,10 +135,12 @@ testAssertNotEquals_success()
 {
     assertNotEquals "ushunit" "USHUNIT"
 }
+
 test_AssertEquals_fail()
 {
     assertEquals "ushunit" "USHUNIT"
 }
+
 test_AssertEqualsSucess()
 {
     assertEquals "ushunit" "ushunit"
@@ -127,8 +154,38 @@ $ ./ushunit -f "success" /my_test_suite/my_third_test_case.sh
 1..2
 ok 1 - test_assertEquals_success
 ok 2 - testAssertNotEquals_success
-# Ran 2 tests. Passed: 2. Failed: 0. Skipped: 0.
+# Ran 2 tests (2 asserts). Passed: 2 (2 asserts). Failed: 0 (0 asserts). Skipped: 0.
 ```
+
+***
+
+## 🚥 Test results
+
+A test **fails** if:
+
+- any of its asserts fails; or
+- the test function returns a non-zero exit code (for instance, because its last command failed); or
+- the test function calls ```exit```. In this case the run is also aborted with exit code 2, since the remaining tests can no longer be executed reliably.
+
+A failed test is reported as ```not ok```, followed by one diagnostic line per failure:
+
+```sh
+$ ./ushunit fail_example.sh
+1..1
+not ok 1 - test_fail
+  # Failed assertEquals: custom message: expected [ushunit], but got [USHUNIT]
+# Ran 1 tests (1 asserts). Passed: 0 (0 asserts). Failed: 1 (1 asserts). Skipped: 0.
+```
+
+Anything written by the tests to stdout or stderr is not part of the TAP output. It is discarded, or written to the debug log when the ```--debug``` option is used. Error messages from ushunit itself are written to stderr.
+
+### Exit status
+
+|Exit status|Meaning|
+|---|---|
+|0|All tests passed or were skipped.|
+|1|At least one test failed, or no test file was given (usage is shown).|
+|2|Fatal error: invalid option or filter, test file not found, an assert called with a wrong number of arguments, ```oneTimeSetUp```/```setUp```/```tearDown```/```oneTimeTearDown``` returned non-zero, a test or hook called ```exit```, the temporary directory could not be created, or the run was interrupted (INT, TERM, HUP).|
 
 ***
 
@@ -140,95 +197,113 @@ Usage: ./ushunit [OPTIONS] TEST_FILE...
 Optional Arguments:
   -h, --help        Display this help and exit.
   -V, --version     Output version information and exit.
-      --debug       Enable debug mode.
-      
-  -t, --temp-dir    PATH   
-                    Write all temporary data to this directory.
+      --debug       Enable debug mode: keep the temporary directory and write
+                    the asserts and the output of the tests to debug.log.
+
+  -t, --temp-dir    PATH
+                    Write all temporary data to this directory
+                    (default: $TMPDIR or /tmp).
 
 Test Arguments:
   -i, --enable-isolation
                     All tests within the same test file are executed within
-                    a child process, ensuring that variables or functions 
+                    a child process, ensuring that variables or functions
                     established in one file do not impact others.
   -f, --filter      PATTERN
-                    Filter tests to run based on the given regex pattern.
+                    Run only the tests whose name matches this extended
+                    regex pattern.
 
 Positional Arguments:
   TEST_FILE         Test file(s).
-
 ```
 
 ### Test arguments
 
 **-i/--enable-isolation**
 
-All tests within the same test file are executed within a child process, ensuring that variables or functions established in one file do not impact others. Please refer to the [Test isolation](#🚦-test-isolation-sandboxing) section for more information.
+All tests within the same test file are executed within a child process, ensuring that variables or functions established in one file do not impact others. Please refer to the [Test isolation](#-test-isolation-sandboxing) section for more information.
+
+**-f/--filter PATTERN**
+
+Run only the tests whose function name matches the extended regular expression *PATTERN* (e.g. ```-f "success"``` or ```-f "^test_(foo|bar)$"```). Only functions recognized as tests are filtered, so hooks such as ```setUp``` are never run as tests. An invalid pattern is a fatal error.
 
 ### Diagnostic arguments
 
 **--debug**
 
-Enable debug mode. The temporary directory will not be removed. This is the location where temporary and debugging data is stored during execution.
+Enable debug mode. The temporary directory is not removed at the end of the run and its path is written to stderr. It contains ```debug.log```, with every assert executed and everything the tests wrote to stdout and stderr.
+
+**-t/--temp-dir PATH**
+
+Create the temporary directory inside *PATH* instead of ```$TMPDIR``` (or ```/tmp```). A unique ```ushunit.XXXXXX``` directory is created there, so several runs can share the same *PATH*.
 
 ***
 
 ## 📑 Asserts and Functions
 
+All asserts return 0 (true) when they pass and 1 (false) when they fail, so they can also be used in conditions. Calling an assert with a wrong number of arguments is a fatal error. The *message* is always optional; when given, it is included in the failure report and must be quoted.
+
 #### assertEquals [message] expected actual
 
-Asserts that *expected* and *actual* are equal. The values can be either strings or integer values as both will be treated as strings. If the values do not compare equal, the test will fail. The *message* is optional and must be quoted.
+Asserts that *expected* and *actual* are equal. The values can be either strings or integer values as both will be treated as strings. If the values do not compare equal, the test will fail.
 
 #### assertNotEquals [message] unexpected actual
 
-Asserts that *unexpected* and *actual* are not equal. The values can be either strings or integer values as both will be treated as strings. If the values do compare equal, the test will fail. The *message* is optional and must be quoted.
+Asserts that *unexpected* and *actual* are not equal. The values can be either strings or integer values as both will be treated as strings. If the values do compare equal, the test will fail.
 
 #### assertTrue [message] condition
 
-Asserts that a given shell *condition* is true. The condition can be as simple as a shell *true* value, or a more complex shell condition expression. The *message* is optional and must be quoted.
+Asserts that a given shell *condition* is true. The condition can be as simple as a shell *true* value, or a more complex shell condition expression (e.g. ```"[ -x /bin/ls ]"```).
+
+The *condition* is evaluated with ```eval``` in a subshell: variables set by it are not visible to the test afterwards. Never build it from untrusted data.
 
 #### assertFalse [message] condition
 
-Asserts that a given shell *condition* is false. The condition can be as simple as a shell *false* value, or a more complex shell condition expression. The *message* is optional and must be quoted.
+Asserts that a given shell *condition* is false. The condition can be as simple as a shell *false* value, or a more complex shell condition expression. The same notes of ```assertTrue``` apply.
 
 #### assertNull [message] value
 
-Asserts that *value* is null (an empty string). The *message* is optional and must be quoted.
+Asserts that *value* is null (an empty string).
 
 #### assertNotNull [message] value
 
-Asserts that *value* is not null (a non-empty string). The *message* is optional and must be quoted.
+Asserts that *value* is not null (a non-empty string).
 
 #### assertContains [message] [regex] container content
 
-Asserts that *container* contains *content*. The *container* and *content* can be either a string or integer value as both will be treated as strings. The *regex* is optional and must be *true* or *false*. If *true*, *content* will be treated as a regular expression. The *message* is optional and must be quoted.
+Asserts that *container* contains *content*. The *container* and *content* can be either a string or integer value as both will be treated as strings.
+
+The *regex* is optional and must be *true* or *false* (default); any other value is a fatal error. If *true*, *content* is treated as an extended regular expression and matched against each line of *container*; an invalid expression makes the assert fail. If *false*, *content* is matched literally and must appear as a whole in *container*, even if it spans multiple lines.
+
+*Note:* with three arguments, a first argument equal to *true* or *false* is always taken as the *regex* flag, never as a message.
 
 #### assertNotContains [message] [regex] container content
 
-Asserts that *container* does not contain *content*. The *container* and *content* can be either a string or integer value as both will be treated as strings. The *regex* is optional and must be *true* or *false*. If *true*, *content* will be treated as a regular expression. The *message* is optional and must be quoted.
+Asserts that *container* does not contain *content*. The same rules of ```assertContains``` apply.
 
 #### assertFileContains [message] [regex] file content
 
-Asserts that *file* content contains *content*. The *container* and *content* can be either a string or integer value as both will be treated as strings. The *regex* is optional and must be *true* or *false*. If *true*, *content* will be treated as a regular expression. The *message* is optional and must be quoted.
+Asserts that the content of *file* contains *content*, which is searched line by line (with ```grep -F```, or ```grep -E``` when *regex* is *true*). The assert fails if *file* does not exist or cannot be read. The same notes about *regex* of ```assertContains``` apply.
 
 #### assertFileNotContains [message] [regex] file content
 
-Asserts that *file* content does not contain *content*. The *container* and *content* can be either a string or integer value as both will be treated as strings. The *regex* is optional and must be *true* or *false*. If *true*, *content* will be treated as a regular expression. The *message* is optional and must be quoted.
+Asserts that the content of *file* does not contain *content*. The assert fails if *file* does not exist or cannot be read. The same rules of ```assertFileContains``` apply.
 
 #### assertFileExists [message] file
 
-Asserts that *file* exists. The *message* is optional and must be quoted.
+Asserts that *file* exists and is a regular file.
 
 #### assertFileNotExists [message] file
 
-Asserts that *file* does not exist. The *message* is optional and must be quoted.
+Asserts that *file* does not exist (or is not a regular file).
 
 #### assertDirectoryExists [message] directory
 
-Asserts that *directory* exists. The *message* is optional and must be quoted.
+Asserts that *directory* exists.
 
-#### assertDirectoryotExists [message] directory
+#### assertDirectoryNotExists [message] directory
 
-Asserts that *directory* does not exist. The *message* is optional and must be quoted.
+Asserts that *directory* does not exist.
 
 #### oneTimeSetUp
 
@@ -246,13 +321,15 @@ Function called immediately before each test. The default implementation does no
 
 Function called immediately after each test. This is called even if the test failed. The default implementation does nothing.
 
+If any of these four functions returns a non-zero exit code, the run is aborted with exit code 2. They are reset to the default implementation before each test case, so they never leak into the next test case.
+
 ***
 
 ## 📌 Skipping tests
 
 #### skipTest [message]
 
-Calling this during a test function will skip the current test. The *message* is optional and must be quoted.
+Calling this during a test function will skip the current test. The *message* is optional and must be quoted. Asserts of a skipped test are not counted, and a skipped test never fails.
 
 ```sh
 #!/bin/sh
@@ -266,11 +343,13 @@ test_tar_directory()
     skipTest "tar is not available on the system"
   fi
 }
+```
 
+```sh
 $ ./ushunit skiptest_example.sh
 1..1
 ok 1 - test_tar_directory # Skipped: tar is not available on the system
-# Ran 1 tests. Passed: 0. Failed: 0. Skipped: 1.
+# Ran 1 tests (0 asserts). Passed: 0 (0 asserts). Failed: 0 (0 asserts). Skipped: 1.
 ```
 
 ***
@@ -279,7 +358,7 @@ ok 1 - test_tar_directory # Skipped: tar is not available on the system
 
 #### commandExists command
 
-Checks if *command* exists (is available on the system). The *command* must be quoted.
+Returns 0 (true) if *command* exists (is available on the system) and 1 (false) otherwise. The *command* must be quoted. It is never evaluated by the shell, so it is safe to pass any value.
 
 ```sh
 #!/bin/sh
@@ -292,7 +371,6 @@ test_tar_directory()
     skipTest
   fi
 }
-
 ```
 
 ***
@@ -303,7 +381,7 @@ The following constants can be used within test cases and will be replaced at ru
 
 |Constant|Replacement|
 |---|---|
-|USHUNIT_TEMP_DIR|Full path to the temp directory created by ushunit at runtime. It will be automatically cleaned up upon exit of ushunit.|
+|USHUNIT_TEMP_DIR|Full (absolute) path to the temp directory created by ushunit at runtime. It will be automatically cleaned up upon exit of ushunit. Changing this variable in a test does not change the directory used and removed by ushunit.|
 
 ***
 
@@ -347,23 +425,36 @@ test_new_date()
 If isolation is disabled (default behavior), the stub ```date``` function defined in the test case ```test_case_01.sh``` will persist across all tests within the test suite.
 
 ```sh
-./ushunit test_suite/test_case_01.sh test_suite/test_case_02.sh
+$ ./ushunit test_suite/test_case_01.sh test_suite/test_case_02.sh
 1..2
 ok 1 - test_date
-no ok 2 - test_new_date
+not ok 2 - test_new_date
   # Failed assertNotEquals: expected not [1234567890]
-# Ran 2 tests. Passed: 1. Failed: 1. Skipped: 0.
+# Ran 2 tests (2 asserts). Passed: 1 (1 asserts). Failed: 1 (1 asserts). Skipped: 0.
 ```
 
 If isolation is enabled, the stub ```date``` function defined in the test case ```test_case_01.sh``` will not impact other test cases as it will only be available within the test case it was defined.
 
 ```sh
-./ushunit --enable-isolation test_suite/test_case_01.sh test_suite/test_case_02.sh
+$ ./ushunit --enable-isolation test_suite/test_case_01.sh test_suite/test_case_02.sh
 1..2
 ok 1 - test_date
 ok 2 - test_new_date
-# Ran 2 tests. Passed: 2. Failed: 0. Skipped: 0.
+# Ran 2 tests (2 asserts). Passed: 2 (2 asserts). Failed: 0 (0 asserts). Skipped: 0.
 ```
+
+Tests within the same test case always share the same shell, so variables set by one test are visible to the next ones.
+
+***
+
+## ⚙️ Execution environment
+
+Test cases are loaded with the ```.``` (dot) command into the shell running ushunit (or into the child process, with isolation enabled). Keep in mind that:
+
+- the following settings made by ushunit also apply to the code under test: ```LANG=C``` and ```LC_ALL=C```, ```umask 027```, all aliases removed, and system directories (```/usr/xpg4/bin```, ```/bin```, ```/usr/bin```, ```/usr/local/bin```, ```/opt/homebrew/bin```, among others) prepended to ```PATH```;
+- ```set -u``` is not active while test code runs, so tests may reference unset variables;
+- file descriptors 8 and 9 are used by ushunit and should not be redirected by tests;
+- variables and functions whose name starts with ```__ushunit_``` or ```__USHUNIT_``` are reserved.
 
 ***
 

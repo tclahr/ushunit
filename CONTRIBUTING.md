@@ -30,17 +30,28 @@ Unfortunately, we are not able to investigate/fix bugs without a minimal reprodu
 
 Before you submit your Pull Request (PR) consider the following guidelines. We are using the [GitHub flow](https://guides.github.com/introduction/flow/) process to manage code contributions. If you are unfamiliar, please review that link before proceeding.
 
-The repo holds two main branches:
+The repo holds a single main branch:
 
-**main**: Where the source code of HEAD always reflects a production-ready state.
+**main**: Where the source code of HEAD always reflects the latest delivered development changes for the next release. Every change reaches **main** through a Pull Request that passes the automated tests. Releases are tagged with a release number (e.g. ```v1.0.0```): use a tagged release, not **main**, when you need a stable version.
 
-**develop**: Where the source code of HEAD always reflects a state with the latest delivered development changes for the next release. When the source code in the develop branch reaches a stable point and is ready to be released, all of the changes will be merged back into the main branch and then tagged with a release number.
-
-All Pull Requests must be submitted to the **develop** branch.
+All Pull Requests must be submitted to the **main** branch. Create your changes in a dedicated branch (e.g. ```fix/issue-15``` or ```feat/new-assert```).
 
 1. Create your code following our [Coding Rules](#coding-rules).
 
-1. Test your code against as many systems as you can. For instance, your code can fully work on a Linux but not on a FreeBSD system.
+1. Add or update tests in the ```tests``` directory (```tests/asserts.sh``` for the asserts, ```tests/runner.sh``` for the behavior of the runner itself) and make sure the whole test suite passes:
+
+    ```sh
+    ./ushunit tests/asserts.sh tests/runner.sh
+    ./ushunit -i tests/asserts.sh tests/isolation.sh tests/runner.sh
+    ```
+
+1. Test your code against as many systems and shells as you can. For instance, your code can fully work on a Linux but not on a FreeBSD system. To run the test suite with a specific shell, use the same shell to run ushunit and set ```USHUNIT_TEST_SHELL```, which is used by ```tests/runner.sh``` to start the child ushunit processes:
+
+    ```sh
+    USHUNIT_TEST_SHELL="bash --posix" bash --posix ./ushunit tests/asserts.sh tests/runner.sh
+    ```
+
+    Pull Requests are also tested on several shells (dash, bash, busybox, ksh, mksh, yash, zsh) and on macOS by GitHub Actions.
 
 1. Commit your changes using a descriptive commit message that follows our [commit message guidelines](#commit-message-guidelines). *Don’t commit code as an unrecognized author. Having commits with unrecognized authors makes it more difficult to track who wrote which part of the code. Ensure your Git client is configured with the correct email address and linked to your GitHub user.*
 
@@ -82,6 +93,7 @@ Must be one of the following:
 - **perf**: A code change that improves performance.
 - **refactor**: A code change that neither fixes a bug nor adds a feature.
 - **style**: Changes that do not affect the meaning of the code (white space, formatting, missing semi-colons, etc).
+- **test**: Adding missing tests or correcting existing tests.
 
 ### Subject
 
