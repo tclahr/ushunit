@@ -1,5 +1,5 @@
 #!/bin/sh
-# shellcheck disable=SC2003,SC2006,SC2016,SC2317
+# shellcheck disable=SC2003,SC2006,SC2016,SC2317,SC2329
 #
 # Regression tests for the ushunit runner itself. Each test writes a fixture
 # test file into a private directory, runs a child ushunit process against it

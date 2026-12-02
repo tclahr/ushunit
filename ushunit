@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
-# shellcheck disable=SC2003,SC2006,SC2317
+# shellcheck disable=SC2003,SC2006,SC2317,SC2329
 #
 # ushunit: TAP-compliant unit testing framework for Bourne shell scripts.
 #
@@ -8,8 +8,9 @@
 # /bin/sh), so it deliberately uses backticks instead of $(...), 'expr'
 # instead of $((...)) and no 'local' variables (SC2003 and SC2006 are
 # disabled for that reason). Every function uses its own variable prefix
-# (__ushunit_<xx>_) to avoid clashes between functions. SC2317 is disabled
-# because functions are called indirectly (test names, hooks and traps).
+# (__ushunit_<xx>_) to avoid clashes between functions. SC2317 and SC2329
+# are disabled because functions are called indirectly (by the test files,
+# or as test names, hooks and traps).
 #
 # How it works: the test file is sourced into the running shell (or into a
 # subshell with --enable-isolation), its test functions are discovered by

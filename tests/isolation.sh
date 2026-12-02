@@ -1,5 +1,5 @@
 #!/bin/sh
-# shellcheck disable=SC2006,SC2317
+# shellcheck disable=SC2006,SC2317,SC2329
 
 test_isolation()
 {
