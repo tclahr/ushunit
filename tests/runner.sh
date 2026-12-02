@@ -48,9 +48,15 @@ _rn_fixture()
 # Sets __rn_out (stdout + stderr) and __rn_rc (exit code).
 _rn_run()
 {
-  # USHUNIT_TEST_SHELL is split on purpose (e.g. "bash --posix")
-  # shellcheck disable=SC2086
-  __rn_out=`cd "${__rn_dir}" && ${USHUNIT_TEST_SHELL:-} "${__rn_bin}" "$@" 2>&1`
+  # an empty unquoted expansion in command position runs a "" command on
+  # old ash shells (NetBSD 6, FreeBSD 8), so only use it when it is set
+  if [ -n "${USHUNIT_TEST_SHELL:-}" ]; then
+    # USHUNIT_TEST_SHELL is split on purpose (e.g. "bash --posix")
+    # shellcheck disable=SC2086
+    __rn_out=`cd "${__rn_dir}" && ${USHUNIT_TEST_SHELL} "${__rn_bin}" "$@" 2>&1`
+  else
+    __rn_out=`cd "${__rn_dir}" && "${__rn_bin}" "$@" 2>&1`
+  fi
   __rn_rc=$?
 }
 
@@ -322,8 +328,12 @@ test_failure_messages_format()
 
 test_fatal_errors_go_to_stderr()
 {
-  # shellcheck disable=SC2086
-  __rn_stdout=`cd "${__rn_dir}" && ${USHUNIT_TEST_SHELL:-} "${__rn_bin}" ./missing.sh 2>/dev/null`
+  if [ -n "${USHUNIT_TEST_SHELL:-}" ]; then
+    # shellcheck disable=SC2086
+    __rn_stdout=`cd "${__rn_dir}" && ${USHUNIT_TEST_SHELL} "${__rn_bin}" ./missing.sh 2>/dev/null`
+  else
+    __rn_stdout=`cd "${__rn_dir}" && "${__rn_bin}" ./missing.sh 2>/dev/null`
+  fi
   assertNull "${__rn_stdout}"
 }
 
@@ -373,9 +383,17 @@ test_hooks_are_called_in_order()
     'test_b() { echo test_b >>./order; }'
   _rn_run ./f.sh
   assertEquals 1 "${__rn_rc}"
-  __rn_order=`tr '\n' ' ' <"${__rn_dir}/order"`
+  # (no 'tr' here: it is missing on ESXi and old BusyBox devices)
+  __rn_order=`cat "${__rn_dir}/order"`
   # tearDown is called even if the test failed
-  assertEquals "oneTimeSetUp setUp test_a tearDown setUp test_b tearDown oneTimeTearDown " "${__rn_order}"
+  assertEquals "oneTimeSetUp
+setUp
+test_a
+tearDown
+setUp
+test_b
+tearDown
+oneTimeTearDown" "${__rn_order}"
 }
 
 test_hooks_are_reset_between_files()
@@ -476,4 +494,14 @@ test_version_option()
   _rn_run --version
   assertEquals 0 "${__rn_rc}"
   assertContains true "${__rn_out}" "^ushunit [0-9]+[.][0-9]+[.][0-9]+$"
+}
+
+test_runner_avoids_syntax_missing_in_bourne_shell()
+{
+  # the old Bourne shell (e.g. Solaris 10 /bin/sh) has no pipeline negation
+  # ("if ! cmd"), no "trap - SIGNAL", no $(...) and no $((...)); CI has no
+  # such shell, so check the source instead
+  __rn_bad=`grep -n -E '(^|[;&|({[:space:]])(if|while|until|&&|\|\|)[[:space:]]+![[:space:]]|^[[:space:]]*![[:space:]]|trap[[:space:]]+-[[:space:]]|\\$\\(' "${__rn_bin}" \
+    | grep -v -E '^[0-9]+:[[:space:]]*#'`
+  assertNull "${__rn_bad}"
 }

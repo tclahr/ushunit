@@ -484,12 +484,17 @@ _ushunit_assert_contains()
     if [ "${__ushunit_ac_regex}" = true ]; then
       __ushunit_ac_grep_option="-E"
     fi
+    # grep -q prints nothing on stdout: only its error messages are captured
     if [ "${__ushunit_ac_source}" = "file" ]; then
-      grep -q "${__ushunit_ac_grep_option}" -e "${__ushunit_ac_content}" "${__ushunit_ac_container}"
+      __ushunit_ac_grep_error=`grep -q "${__ushunit_ac_grep_option}" -e "${__ushunit_ac_content}" "${__ushunit_ac_container}" 2>&1`
     else
-      printf "%s\n" "${__ushunit_ac_container}" | grep -q "${__ushunit_ac_grep_option}" -e "${__ushunit_ac_content}"
+      __ushunit_ac_grep_error=`printf "%s\n" "${__ushunit_ac_container}" | grep -q "${__ushunit_ac_grep_option}" -e "${__ushunit_ac_content}" 2>&1`
     fi
     __ushunit_ac_found=${?}
+    # BusyBox grep exits 1 (not 2) on an invalid regex, but prints an error
+    if [ -n "${__ushunit_ac_grep_error}" ]; then
+      __ushunit_ac_found=2
+    fi
   fi
 
   if [ "${__ushunit_ac_found}" -gt 1 ]; then
@@ -517,6 +522,7 @@ _ushunit_assert_contains()
 _ushunit_exit_fatal()
 {
   printf "%s: %s\n" "${0}" "${1:-}" >&8
+  __USHUNIT_EXIT_CODE=2
   exit 2
 }
 
@@ -601,6 +607,7 @@ _ushunit_terminate()
 {
   __USHUNIT_CURRENT_CONTEXT=""
   printf "\n%s\n" "Caught signal! Cleaning up and quitting..." >&8
+  __USHUNIT_EXIT_CODE=2
   exit 2
 }
 
@@ -612,14 +619,21 @@ _ushunit_terminate()
 # Output goes to file descriptors 9 and 8 (the original stdout and stderr
 # saved at startup) because some shells keep the test's redirections active
 # while the trap runs.
+# The exit code is taken from __USHUNIT_EXIT_CODE, set by ushunit right
+# before each exit, because "$?" is always 0 inside an EXIT trap on the
+# Bourne shell (Solaris 10). "$?" is only used for exits called by test code.
 # Arguments:
-#   integer exit_code: exit code the shell is exiting with
+#   integer exit_code: value of "$?" when the trap was triggered
 # Returns:
 #   none (exits)
 _ushunit_on_exit()
 {
   __ushunit_oe_exit_code="${1:-0}"
-  trap - EXIT
+  if [ -n "${__USHUNIT_EXIT_CODE}" ]; then
+    __ushunit_oe_exit_code="${__USHUNIT_EXIT_CODE}"
+  fi
+  # disable the trap ('trap - EXIT' is not supported by the Bourne shell)
+  trap '' EXIT
 
   case "${__USHUNIT_CURRENT_CONTEXT}" in
     "")
@@ -638,7 +652,8 @@ _ushunit_on_exit()
       ;;
   esac
 
-  if ! ${__USHUNIT_IN_SUBSHELL}; then
+  # the isolation subshell must not remove the temp dir of the parent
+  if [ "${__USHUNIT_IN_SUBSHELL}" = false ]; then
     _ushunit_clean_up
   fi
   exit "${__ushunit_oe_exit_code}"
@@ -735,7 +750,8 @@ _ushunit_report_test()
   __ushunit_rt_asserts_failed=`expr "${__ushunit_rt_asserts_failed}" + "${__USHUNIT_CURRENT_TEST_ASSERTS_FAILED}"`
 
   printf "%s\n" "${__ushunit_rp_message}"
-  if [ -n "${__USHUNIT_CURRENT_TEST_FAIL_MESSAGES}" ] && ! ${__USHUNIT_CURRENT_TEST_SKIPPED}; then
+  if [ -n "${__USHUNIT_CURRENT_TEST_FAIL_MESSAGES}" ] \
+    && [ "${__USHUNIT_CURRENT_TEST_SKIPPED}" = false ]; then
     printf "%s\n" "${__USHUNIT_CURRENT_TEST_FAIL_MESSAGES}"
   fi
 }
@@ -895,7 +911,7 @@ PATH="${__ushunit_path}:${PATH}"
 export PATH
 
 # global vars
-__USHUNIT_VERSION="1.0.0"
+__USHUNIT_VERSION="2.0.0"
 # test functions: name starting with "test" followed by "()", at the start of
 # a line indented with spaces only, optionally with the "function" keyword
 __USHUNIT_TEST_FUNCTION_NAME_REGEX="^ *function test.*\(\)|^ *test.*\(\)"
@@ -911,6 +927,8 @@ __USHUNIT_TEST_OUTPUT="/dev/null"
 __USHUNIT_CURRENT_CONTEXT=""
 # true inside the child process used by --enable-isolation
 __USHUNIT_IN_SUBSHELL=false
+# exit code of an exit called by ushunit itself (see _ushunit_on_exit)
+__USHUNIT_EXIT_CODE=""
 __ushunit_rt_test_file=""
 
 # exposed vars (test code may change them without affecting ushunit)
@@ -982,12 +1000,16 @@ done
 set -u
 
 # show usage and exit if no test file was given
-if [ -z "$*" ]; then _ushunit_usage && exit 1; fi
+# ("$*" would fail with 'set -u' on old shells when there are no arguments)
+if [ ${#} -eq 0 ]; then _ushunit_usage && exit 1; fi
 
-# reject an invalid filter instead of silently running zero tests
+# reject an invalid filter instead of silently running zero tests. BusyBox
+# grep exits 1 (not 2) on an invalid regex, so its error message is checked
+# too (stderr is captured, stdout discarded).
 if [ -n "${__ushunit_filter}" ]; then
-  printf "\n" | grep -E -e "${__ushunit_filter}" >/dev/null 2>/dev/null
-  if [ $? -gt 1 ]; then
+  # shellcheck disable=SC2069
+  __ushunit_filter_error=`printf "\n" | grep -E -e "${__ushunit_filter}" 2>&1 >/dev/null`
+  if [ $? -gt 1 ] || [ -n "${__ushunit_filter_error}" ]; then
     _ushunit_exit_fatal "invalid filter pattern: '${__ushunit_filter}'"
   fi
 fi
@@ -1025,6 +1047,12 @@ for __ushunit_test_file in "${@}"; do
       __USHUNIT_IN_SUBSHELL=true
       trap '_ushunit_on_exit "$?"' EXIT
       _ushunit_run_test_file "${__ushunit_current_test_number}" "${__ushunit_test_file}"
+      # the explicit exit is required: old ash shells (NetBSD 6) lose the
+      # variables set by a function that is the last command of a subshell
+      # when that function calls exit, and the Bourne shell reports "$?" as
+      # 0 inside the EXIT trap
+      __USHUNIT_EXIT_CODE=$?
+      exit "${__USHUNIT_EXIT_CODE}"
     )
   else
     _ushunit_run_test_file "${__ushunit_current_test_number}" "${__ushunit_test_file}"
@@ -1036,6 +1064,7 @@ for __ushunit_test_file in "${@}"; do
   __ushunit_exit_code=`expr "${__ushunit_test_exit_code}" \| "${__ushunit_exit_code}"`
 
   if [ "${__ushunit_exit_code}" -gt 1 ]; then
+    __USHUNIT_EXIT_CODE="${__ushunit_exit_code}"
     exit "${__ushunit_exit_code}"
   fi
 
@@ -1063,4 +1092,5 @@ done
 printf "# Ran %d tests (%d asserts). Passed: %d (%d asserts). Failed: %d (%d asserts). Skipped: %d.\n" "${__ushunit_tests_total}" "${__ushunit_asserts_total}" "${__ushunit_tests_passed}" "${__ushunit_asserts_passed}" "${__ushunit_tests_failed}" "${__ushunit_asserts_failed}" "${__ushunit_tests_skipped}"
 
 # clean up is performed by the EXIT trap
+__USHUNIT_EXIT_CODE="${__ushunit_exit_code}"
 exit "${__ushunit_exit_code}"
