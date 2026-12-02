@@ -1,6 +1,15 @@
 name: Unit testing
 
 on:
+  push:
+    branches:
+      - develop
+      - main
+    paths:
+      - 'ushunit'
+      - 'tests/**'
+      - '.github/workflows/unit-testing.yaml'
+
   pull_request:
     branches:
       - develop
@@ -8,7 +17,8 @@ on:
     paths:
       - 'ushunit'
       - 'tests/**'
-      
+      - '.github/workflows/unit-testing.yaml'
+
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
 
@@ -18,8 +28,29 @@ permissions:
 
 jobs:
   build:
-    name: Unit testing
-    runs-on: ubuntu-latest
+    name: ${{ matrix.os }} / ${{ matrix.shell }}
+    runs-on: ${{ matrix.os }}
+
+    strategy:
+      # report every shell, not only the first one that fails
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, shell: "dash" }
+          - { os: ubuntu-latest, shell: "bash" }
+          - { os: ubuntu-latest, shell: "bash --posix" }
+          - { os: ubuntu-latest, shell: "busybox sh", package: "busybox" }
+          - { os: ubuntu-latest, shell: "ksh", package: "ksh" }
+          - { os: ubuntu-latest, shell: "mksh", package: "mksh" }
+          - { os: ubuntu-latest, shell: "yash", package: "yash" }
+          - { os: ubuntu-latest, shell: "zsh --emulate sh", package: "zsh" }
+          - { os: macos-latest, shell: "sh" }
+          - { os: macos-latest, shell: "bash" }
+
+    # the shell under test runs ushunit itself and, through
+    # USHUNIT_TEST_SHELL, the child ushunit processes of tests/runner.sh
+    env:
+      USHUNIT_TEST_SHELL: ${{ matrix.shell }}
 
     steps:
       - name: Clone ushunit repo
@@ -27,17 +58,20 @@ jobs:
         with:
           path: ushunit
 
-      - name: Test asserts
+      - name: Install shell
+        if: ${{ matrix.package }}
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends "${PACKAGE}"
+
+      - name: Test asserts and runner
         working-directory: ushunit
         run: |
-          ./ushunit tests/asserts.sh
+          ${USHUNIT_TEST_SHELL} ./ushunit tests/asserts.sh tests/runner.sh
 
       - name: Test isolation
         working-directory: ushunit
         run: |
-          ./ushunit -i tests/asserts.sh tests/isolation.sh
-
-      - name: Test runner
-        working-directory: ushunit
-        run: |
-          ./ushunit tests/runner.sh
+          ${USHUNIT_TEST_SHELL} ./ushunit -i tests/asserts.sh tests/isolation.sh tests/runner.sh

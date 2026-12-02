@@ -4,6 +4,11 @@
 # Regression tests for the ushunit runner itself. Each test writes a fixture
 # test file into a private directory, runs a child ushunit process against it
 # and checks the TAP output and the exit code of that child process.
+#
+# The child process is started with the shell given in USHUNIT_TEST_SHELL
+# (e.g. USHUNIT_TEST_SHELL="bash --posix"), or with the script shebang
+# (/bin/sh) when it is not set, so the whole runner can be tested on any shell:
+#   USHUNIT_TEST_SHELL="ksh" ksh ./ushunit tests/runner.sh
 
 oneTimeSetUp()
 {
@@ -43,7 +48,9 @@ _rn_fixture()
 # Sets __rn_out (stdout + stderr) and __rn_rc (exit code).
 _rn_run()
 {
-  __rn_out=`cd "${__rn_dir}" && "${__rn_bin}" "$@" 2>&1`
+  # USHUNIT_TEST_SHELL is split on purpose (e.g. "bash --posix")
+  # shellcheck disable=SC2086
+  __rn_out=`cd "${__rn_dir}" && ${USHUNIT_TEST_SHELL:-} "${__rn_bin}" "$@" 2>&1`
   __rn_rc=$?
 }
 
@@ -315,7 +322,8 @@ test_failure_messages_format()
 
 test_fatal_errors_go_to_stderr()
 {
-  __rn_stdout=`cd "${__rn_dir}" && "${__rn_bin}" ./missing.sh 2>/dev/null`
+  # shellcheck disable=SC2086
+  __rn_stdout=`cd "${__rn_dir}" && ${USHUNIT_TEST_SHELL:-} "${__rn_bin}" ./missing.sh 2>/dev/null`
   assertNull "${__rn_stdout}"
 }
 
@@ -352,4 +360,120 @@ test_test_numbers_continue_across_files()
   _rn_run ./p.sh ./q.sh
   assertContains "${__rn_out}" "not ok 3 - test_q1"
   assertContains "${__rn_out}" "# Ran 3 tests (2 asserts). Passed: 1 (1 asserts). Failed: 1 (1 asserts). Skipped: 1."
+}
+
+test_hooks_are_called_in_order()
+{
+  _rn_fixture f.sh \
+    'oneTimeSetUp() { echo oneTimeSetUp >>./order; }' \
+    'setUp() { echo setUp >>./order; }' \
+    'tearDown() { echo tearDown >>./order; }' \
+    'oneTimeTearDown() { echo oneTimeTearDown >>./order; }' \
+    'test_a() { echo test_a >>./order; assertEquals a b; }' \
+    'test_b() { echo test_b >>./order; }'
+  _rn_run ./f.sh
+  assertEquals 1 "${__rn_rc}"
+  __rn_order=`tr '\n' ' ' <"${__rn_dir}/order"`
+  # tearDown is called even if the test failed
+  assertEquals "oneTimeSetUp setUp test_a tearDown setUp test_b tearDown oneTimeTearDown " "${__rn_order}"
+}
+
+test_hooks_are_reset_between_files()
+{
+  _rn_fixture p.sh \
+    'setUp() { echo "setUp p" >>./order; }' \
+    'test_p() { :; }'
+  _rn_fixture q.sh \
+    'test_q() { :; }'
+  _rn_run ./p.sh ./q.sh
+  assertEquals 0 "${__rn_rc}"
+  __rn_lines=`grep -c . "${__rn_dir}/order"`
+  assertEquals 1 "${__rn_lines}"
+}
+
+test_functions_leak_between_files_without_isolation()
+{
+  _rn_fixture p.sh \
+    'oneTimeSetUp() { date() { echo stub; }; }' \
+    'test_p() { :; }'
+  _rn_fixture q.sh \
+    'test_q() { assertEquals stub "`date`"; }'
+  _rn_run ./p.sh ./q.sh
+  assertEquals 0 "${__rn_rc}"
+}
+
+test_isolation_prevents_leak_between_files()
+{
+  _rn_fixture p.sh \
+    'oneTimeSetUp() { date() { echo stub; }; }' \
+    'test_p() { :; }'
+  _rn_fixture q.sh \
+    'test_q() { assertNotEquals stub "`date`"; }'
+  _rn_run -i ./p.sh ./q.sh
+  assertEquals 0 "${__rn_rc}"
+}
+
+test_wrong_number_of_arguments_is_fatal()
+{
+  for __rn_assert in assertEquals assertNotEquals assertTrue assertFalse \
+    assertNull assertNotNull assertContains assertNotContains \
+    assertFileContains assertFileNotContains assertFileExists \
+    assertFileNotExists assertDirectoryExists assertDirectoryNotExists; do
+    printf "test_a() { %s; }\n" "${__rn_assert}" >"${__rn_dir}/f.sh"
+    _rn_run ./f.sh
+    assertEquals "${__rn_assert}" 2 "${__rn_rc}"
+    assertContains "${__rn_assert}" "${__rn_out}" "${__rn_assert}() requires"
+  done
+}
+
+test_test_output_is_not_part_of_tap_stream()
+{
+  _rn_fixture f.sh \
+    'test_a() { echo "stdout from test"; echo "stderr from test" >&2; assertEquals a a; }'
+  _rn_run ./f.sh
+  assertEquals 0 "${__rn_rc}"
+  assertNotContains "${__rn_out}" "from test"
+}
+
+test_filter_without_match_runs_no_tests()
+{
+  _rn_fixture f.sh \
+    'test_a() { assertEquals a a; }'
+  _rn_run -f nomatch ./f.sh
+  assertEquals 0 "${__rn_rc}"
+  assertContains "${__rn_out}" "1..0"
+}
+
+test_tap_plan_counts_all_files()
+{
+  _rn_fixture p.sh \
+    'test_p1() { :; }' \
+    'test_p2() { :; }'
+  _rn_fixture q.sh \
+    'test_q1() { :; }'
+  _rn_run ./p.sh ./q.sh
+  assertEquals 0 "${__rn_rc}"
+  assertContains "${__rn_out}" "1..3"
+  assertContains "${__rn_out}" "ok 3 - test_q1"
+}
+
+test_missing_test_file_is_fatal()
+{
+  _rn_run ./missing.sh
+  assertEquals 2 "${__rn_rc}"
+  assertContains "${__rn_out}" "no such file or directory"
+}
+
+test_no_test_file_shows_usage()
+{
+  _rn_run
+  assertEquals 1 "${__rn_rc}"
+  assertContains "${__rn_out}" "Usage:"
+}
+
+test_version_option()
+{
+  _rn_run --version
+  assertEquals 0 "${__rn_rc}"
+  assertContains true "${__rn_out}" "^ushunit [0-9]+[.][0-9]+[.][0-9]+$"
 }
