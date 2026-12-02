@@ -1,6 +1,21 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
 # shellcheck disable=SC2003,SC2006,SC2317
+#
+# ushunit: TAP-compliant unit testing framework for Bourne shell scripts.
+#
+# Portability notes: ushunit must run on old Bourne shells (e.g. Solaris
+# /bin/sh), so it deliberately uses backticks instead of $(...), 'expr'
+# instead of $((...)) and no 'local' variables (SC2003 and SC2006 are
+# disabled for that reason). Every function uses its own variable prefix
+# (__ushunit_<xx>_) to avoid clashes between functions. SC2317 is disabled
+# because functions are called indirectly (test names, hooks and traps).
+#
+# How it works: the test file is sourced into the running shell (or into a
+# subshell with --enable-isolation), its test functions are discovered by
+# scanning the file text, and each test is run between setUp and tearDown.
+# Asserts update the __USHUNIT_CURRENT_TEST_* variables, which are turned
+# into a TAP line after each test.
 
 # Check if command exists.
 # Arguments:
@@ -317,9 +332,10 @@ assertDirectoryNotExists()
     "expected [${1}] to not exist"
 }
 
-# Skip test.
+# Skip the current test. Asserts of a skipped test are not counted and a
+# skipped test never fails.
 # Arguments:
-#   none
+#   string message: reason shown in the TAP output [optional]
 # Returns:
 #   none
 skipTest()
@@ -831,18 +847,21 @@ _ushunit_usage()
 Optional Arguments:
   -h, --help        Display this help and exit.
   -V, --version     Output version information and exit.
-      --debug       Enable debug mode.
+      --debug       Enable debug mode: keep the temporary directory and write
+                    the asserts and the output of the tests to debug.log.
 
   -t, --temp-dir    PATH
-                    Write all temporary data to this directory.
+                    Write all temporary data to this directory
+                    (default: \$TMPDIR or /tmp).
 
 Test Arguments:
   -i, --enable-isolation
                     All tests within the same test file are executed within
-                    a child process, ensuring that variables or functions 
+                    a child process, ensuring that variables or functions
                     established in one file do not impact others.
   -f, --filter      PATTERN
-                    Filter tests to run based on the given regex pattern.
+                    Run only the tests whose name matches this extended
+                    regex pattern.
 
 Positional Arguments:
   TEST_FILE         Test file(s).
@@ -876,6 +895,8 @@ export PATH
 
 # global vars
 __USHUNIT_VERSION="1.0.0"
+# test functions: name starting with "test" followed by "()", at the start of
+# a line indented with spaces only, optionally with the "function" keyword
 __USHUNIT_TEST_FUNCTION_NAME_REGEX="^ *function test.*\(\)|^ *test.*\(\)"
 __USHUNIT_DEBUG_MODE=false
 __USHUNIT_LOG_FILE="debug.log"
@@ -994,7 +1015,7 @@ __ushunit_current_test_number=0
 printf "1..%d\n" "${__ushunit_tests_total}"
 # execute suite
 for __ushunit_test_file in "${@}"; do
-  
+
   _ushunit_reset_stats
 
   if ${__ushunit_enable_isolation}; then
@@ -1009,6 +1030,8 @@ for __ushunit_test_file in "${@}"; do
   fi
 
   __ushunit_test_exit_code="$?"
+  # 'expr a \| b' returns a if it is neither null nor 0, otherwise b: keep
+  # the first non-zero exit code
   __ushunit_exit_code=`expr "${__ushunit_test_exit_code}" \| "${__ushunit_exit_code}"`
 
   if [ "${__ushunit_exit_code}" -gt 1 ]; then
@@ -1033,7 +1056,7 @@ for __ushunit_test_file in "${@}"; do
   __ushunit_current_test_number=`expr "${__ushunit_current_test_number}" \
     + "${__ushunit_tests_passed_from_file}" + "${__ushunit_tests_failed_from_file}" \
     + "${__ushunit_tests_skipped_from_file}"`
-  
+
 done
 
 printf "# Ran %d tests (%d asserts). Passed: %d (%d asserts). Failed: %d (%d asserts). Skipped: %d.\n" "${__ushunit_tests_total}" "${__ushunit_asserts_total}" "${__ushunit_tests_passed}" "${__ushunit_asserts_passed}" "${__ushunit_tests_failed}" "${__ushunit_asserts_failed}" "${__ushunit_tests_skipped}"
