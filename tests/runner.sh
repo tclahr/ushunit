@@ -1,5 +1,5 @@
 #!/bin/sh
-# shellcheck disable=SC2006,SC2016,SC2317
+# shellcheck disable=SC2003,SC2006,SC2016,SC2317
 #
 # Regression tests for the ushunit runner itself. Each test writes a fixture
 # test file into a private directory, runs a child ushunit process against it
@@ -194,4 +194,83 @@ test_skipped_test_is_not_failed_by_return_code()
   _rn_run ./f.sh
   assertEquals 0 "${__rn_rc}"
   assertContains "${__rn_out}" "ok 1 - test_a # Skipped: not here"
+}
+
+test_multiline_failure_message_keeps_tap_format()
+{
+  _rn_fixture f.sh \
+    'test_a() { assertEquals "a' \
+    'b" "c"; }'
+  _rn_run ./f.sh
+  assertEquals 1 "${__rn_rc}"
+  __rn_bad_lines=`printf "%s\n" "${__rn_out}" | grep -v -E '^(ok |not ok |1\.\.|# |  # )'`
+  assertNull "${__rn_bad_lines}"
+}
+
+test_invalid_regex_fails_string_assert()
+{
+  _rn_fixture f.sh \
+    'test_a() { assertNotContains true "abc" "("; }'
+  _rn_run ./f.sh
+  assertEquals 1 "${__rn_rc}"
+  assertContains "${__rn_out}" "not ok 1 - test_a"
+}
+
+test_invalid_regex_fails_file_assert()
+{
+  _rn_fixture f.sh \
+    'test_a() { assertFileNotContains true ./f.sh "("; }'
+  _rn_run ./f.sh
+  assertEquals 1 "${__rn_rc}"
+  assertContains "${__rn_out}" "not ok 1 - test_a"
+}
+
+test_regex_argument_must_be_boolean()
+{
+  _rn_fixture f.sh \
+    'test_a() { assertContains "msg" "touch injected" "abc" "b"; }'
+  _rn_run ./f.sh
+  assertEquals 2 "${__rn_rc}"
+  assertFileNotExists "${__rn_dir}/injected"
+}
+
+test_temp_dir_name_does_not_collide()
+{
+  mkdir "${__rn_dir}/tmp"
+  # pre-create the names a timestamp based temp dir would use
+  __rn_now=`command date "+%Y%m%d%H%M%S"`
+  mkdir "${__rn_dir}/tmp/ushunit.${__rn_now}"
+  __rn_now=`expr "${__rn_now}" + 1`
+  mkdir "${__rn_dir}/tmp/ushunit.${__rn_now}"
+  _rn_fixture f.sh \
+    'test_a() { assertEquals a a; }'
+  _rn_run -t "${__rn_dir}/tmp" ./f.sh
+  assertEquals 0 "${__rn_rc}"
+}
+
+test_relative_temp_dir_survives_cd_in_test()
+{
+  mkdir "${__rn_dir}/tmp"
+  _rn_fixture f.sh \
+    'test_a() { cd /; assertTrue "case \"${USHUNIT_TEMP_DIR}\" in /*) true ;; *) false ;; esac"; }' \
+    'test_b() { assertEquals a a; }'
+  _rn_run -t tmp ./f.sh
+  assertEquals 0 "${__rn_rc}"
+  assertContains "${__rn_out}" "Passed: 2"
+}
+
+test_help_exits_zero()
+{
+  _rn_run --help
+  assertEquals 0 "${__rn_rc}"
+}
+
+test_option_error_message_has_no_escape_sequences()
+{
+  _rn_run -t
+  assertEquals 2 "${__rn_rc}"
+  assertNotContains "${__rn_out}" '\n'
+  _rn_run --invalid-option
+  assertEquals 2 "${__rn_rc}"
+  assertNotContains "${__rn_out}" "\\"
 }
