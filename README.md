@@ -42,6 +42,8 @@ Here is a quick sample script to show how to write your unit case in Bourne shel
 
 ushunit provides a flexible way to test individual test cases or the whole test suite.
 
+A test fails if any of its asserts fails or if the test function returns a non-zero exit code. A test (or hook) that calls ```exit``` is reported as failed and aborts the run with exit code 2.
+
 ```sh
 #!/bin/sh
 # file: /my_test_suite/my_first_test_case.sh
@@ -95,7 +97,7 @@ ok 4 - test_string_not_empty
 ```
 
 You might also want to run only specific tests, you may do so with the -f option.
-This option accepts a regex pattern as a parameter and filters test functions against this pattern.
+This option accepts an extended regex pattern as a parameter and runs only the test functions whose name matches this pattern (anywhere in the name).
 
 ```sh
 #!/bin/sh
@@ -350,7 +352,7 @@ If isolation is disabled (default behavior), the stub ```date``` function define
 ./ushunit test_suite/test_case_01.sh test_suite/test_case_02.sh
 1..2
 ok 1 - test_date
-no ok 2 - test_new_date
+not ok 2 - test_new_date
   # Failed assertNotEquals: expected not [1234567890]
 # Ran 2 tests. Passed: 1. Failed: 1. Skipped: 0.
 ```

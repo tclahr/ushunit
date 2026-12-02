@@ -32,3 +32,8 @@ jobs:
         working-directory: ushunit
         run: |
           ./ushunit -i tests/asserts.sh tests/isolation.sh
+
+      - name: Test runner
+        working-directory: ushunit
+        run: |
+          ./ushunit tests/runner.sh
