@@ -42,69 +42,45 @@ commandExists()
 #            false on fail
 assertEquals()
 {
-  if [ ${#} -lt 2 ] || [ ${#} -gt 3 ]; then
-    _ushunit_exit_fatal "assertEquals() requires two or three arguments: ${#} given"
-  fi
-
-  __ushunit_eq_custom_message=""
+  _ushunit_check_arity assertEquals 2 3 ${#}
+  __ushunit_eq_message=""
   if [ ${#} -eq 3 ]; then
-    __ushunit_eq_custom_message="${1:-}"
+    __ushunit_eq_message="${1}"
     shift
   fi
-  __ushunit_eq_expected="${1:-}"
-  __ushunit_eq_actual="${2:-}"
-  __ushunit_eq_retunc_code=1
+  _ushunit_log_msg "assertEquals \"${1}\" \"${2}\""
 
-  _ushunit_log_msg "assertEquals \"${__ushunit_eq_expected}\" \"${__ushunit_eq_actual}\""
-
-  if [ "${__ushunit_eq_actual}" = "${__ushunit_eq_expected}" ]; then
-    __ushunit_eq_retunc_code=0
-    _ushunit_assert_pass
-  else
-    __ushunit_eq_fail_message="# Failed assertEquals: ${__ushunit_eq_custom_message}${__ushunit_eq_custom_message:+: }expected [${__ushunit_eq_expected}], but got [${__ushunit_eq_actual}]"
-    _ushunit_assert_fail "${__ushunit_eq_fail_message}"
-  fi
-  
-  return "${__ushunit_eq_retunc_code}"
+  [ "${2}" = "${1}" ]
+  _ushunit_assert_result assertEquals "${__ushunit_eq_message}" ${?} \
+    "expected [${1}], but got [${2}]"
 }
 
 # Test whether two values are not equal.
 # Arguments:
 #   string message: failure message [optional]
-#   string expected: expected value
+#   string unexpected: value that is not expected
 #   string actual: value to be compared against
 # Returns:
 #   boolean: true on success
 #            false on fail
 assertNotEquals()
 {
-  if [ ${#} -lt 2 ] || [ ${#} -gt 3 ]; then
-    _ushunit_exit_fatal "assertNotEquals() requires two or three arguments: ${#} given"
-  fi
-
-  __ushunit_nq_custom_message=""
+  _ushunit_check_arity assertNotEquals 2 3 ${#}
+  __ushunit_nq_message=""
   if [ ${#} -eq 3 ]; then
-    __ushunit_nq_custom_message="${1:-}"
+    __ushunit_nq_message="${1}"
     shift
   fi
-  __ushunit_nq_expected="${1:-}"
-  __ushunit_nq_actual="${2:-}"
-  __ushunit_nq_retunc_code=1
+  _ushunit_log_msg "assertNotEquals \"${1}\" \"${2}\""
 
-  _ushunit_log_msg "assertNotEquals \"${__ushunit_nq_expected}\" \"${__ushunit_nq_actual}\""
-
-  if [ "${__ushunit_nq_actual}" != "${__ushunit_nq_expected}" ]; then
-    __ushunit_nq_retunc_code=0
-    _ushunit_assert_pass
-  else
-    __ushunit_nq_fail_message="# Failed assertNotEquals: ${__ushunit_nq_custom_message}${__ushunit_nq_custom_message:+: }expected not [${__ushunit_nq_actual}]"
-    _ushunit_assert_fail "${__ushunit_nq_fail_message}"
-  fi
-  
-  return "${__ushunit_nq_retunc_code}"
+  [ "${2}" != "${1}" ]
+  _ushunit_assert_result assertNotEquals "${__ushunit_nq_message}" ${?} \
+    "expected not [${2}]"
 }
 
 # Tests whether the specified condition evaluates as true.
+# The condition is evaluated with 'eval' in a subshell: variables it sets are
+# not visible to the test afterwards. Never pass untrusted data.
 # Arguments:
 #   string message: failure message [optional]
 #   string condition: shell command or conditional statement
@@ -113,32 +89,22 @@ assertNotEquals()
 #            false on fail
 assertTrue()
 {
-  if [ ${#} -lt 1 ] || [ ${#} -gt 2 ]; then
-    _ushunit_exit_fatal "assertTrue() requires one or two arguments: ${#} given"
-  fi
-
-  __ushunit_tr_custom_message=""
+  _ushunit_check_arity assertTrue 1 2 ${#}
+  __ushunit_tr_message=""
   if [ ${#} -eq 2 ]; then
-    __ushunit_tr_custom_message="${1:-}"
+    __ushunit_tr_message="${1}"
     shift
   fi
-  __ushunit_tr_condition="${1:-}"
-  __ushunit_tr_retunc_code=1
+  _ushunit_log_msg "assertTrue \"${1}\""
 
-  _ushunit_log_msg "assertTrue \"${__ushunit_tr_condition}\""
-
-  if ( eval "${__ushunit_tr_condition}" ); then
-    __ushunit_tr_retunc_code=0
-    _ushunit_assert_pass
-  else
-    __ushunit_tr_fail_message="# Failed assertTrue: ${__ushunit_tr_custom_message}${__ushunit_tr_custom_message:+: }condition [${__ushunit_tr_condition}] expected to evaluate as true, but evaluated as false"
-    _ushunit_assert_fail "${__ushunit_tr_fail_message}"
-  fi
-  
-  return "${__ushunit_tr_retunc_code}"
+  ( eval "${1}" )
+  _ushunit_assert_result assertTrue "${__ushunit_tr_message}" ${?} \
+    "condition [${1}] expected to evaluate as true, but evaluated as false"
 }
 
 # Tests whether the specified condition evaluates as false.
+# The condition is evaluated with 'eval' in a subshell: variables it sets are
+# not visible to the test afterwards. Never pass untrusted data.
 # Arguments:
 #   string message: failure message [optional]
 #   string condition: shell command or conditional statement
@@ -147,29 +113,20 @@ assertTrue()
 #            false on fail
 assertFalse()
 {
-  if [ ${#} -lt 1 ] || [ ${#} -gt 2 ]; then
-    _ushunit_exit_fatal "assertFalse() requires one or two arguments: ${#} given"
-  fi
-
-  __ushunit_fa_custom_message=""
+  _ushunit_check_arity assertFalse 1 2 ${#}
+  __ushunit_fa_message=""
   if [ ${#} -eq 2 ]; then
-    __ushunit_fa_custom_message="${1:-}"
+    __ushunit_fa_message="${1}"
     shift
   fi
-  __ushunit_fa_condition="${1:-}"
-  __ushunit_fa_retunc_code=1
+  _ushunit_log_msg "assertFalse \"${1}\""
 
-  _ushunit_log_msg "assertFalse \"${__ushunit_fa_condition}\""
-
-  if ( eval "${__ushunit_fa_condition}" ); then
-    __ushunit_fa_fail_message="# Failed assertFalse: ${__ushunit_fa_custom_message}${__ushunit_fa_custom_message:+: }condition [${__ushunit_fa_condition}] expected to evaluate as false, but evaluated as true"
-    _ushunit_assert_fail "${__ushunit_fa_fail_message}"
-  else
-    __ushunit_fa_retunc_code=0
-    _ushunit_assert_pass
+  __ushunit_fa_result=0
+  if ( eval "${1}" ); then
+    __ushunit_fa_result=1
   fi
-  
-  return "${__ushunit_fa_retunc_code}"
+  _ushunit_assert_result assertFalse "${__ushunit_fa_message}" "${__ushunit_fa_result}" \
+    "condition [${1}] expected to evaluate as false, but evaluated as true"
 }
 
 # Tests whether the specified string is null (i.e. an empty string).
@@ -181,27 +138,17 @@ assertFalse()
 #            false on fail
 assertNull()
 {
-  if [ ${#} -lt 1 ] || [ ${#} -gt 2 ]; then
-    _ushunit_exit_fatal "assertNull() requires one or two arguments: ${#} given"
-  fi
-
-  __ushunit_nu_custom_message=""
+  _ushunit_check_arity assertNull 1 2 ${#}
+  __ushunit_nu_message=""
   if [ ${#} -eq 2 ]; then
-    __ushunit_nu_custom_message="${1:-}"
+    __ushunit_nu_message="${1}"
     shift
   fi
-  __ushunit_nu_actual="${1:-}"
-  __ushunit_nu_retunc_code=1
+  _ushunit_log_msg "assertNull \"${1}\""
 
-  if [ -z "${__ushunit_nu_actual}" ]; then
-    __ushunit_nu_retunc_code=0
-    _ushunit_assert_pass
-  else
-    __ushunit_nu_fail_message="# Failed assertNull: ${__ushunit_nu_custom_message}${__ushunit_nu_custom_message:+: }expected empty string, but got [${__ushunit_nu_actual}]"
-    _ushunit_assert_fail "${__ushunit_nu_fail_message}"
-  fi
-  
-  return "${__ushunit_nu_retunc_code}"
+  [ -z "${1}" ]
+  _ushunit_assert_result assertNull "${__ushunit_nu_message}" ${?} \
+    "expected empty string, but got [${1}]"
 }
 
 # Tests whether the specified string is not null (i.e. string not empty).
@@ -213,27 +160,17 @@ assertNull()
 #            false on fail
 assertNotNull()
 {
-  if [ ${#} -lt 1 ] || [ ${#} -gt 2 ]; then
-    _ushunit_exit_fatal "assertNotNull() requires one or two arguments: ${#} given"
-  fi
-
-  __ushunit_nn_custom_message=""
+  _ushunit_check_arity assertNotNull 1 2 ${#}
+  __ushunit_nn_message=""
   if [ ${#} -eq 2 ]; then
-    __ushunit_nn_custom_message="${1:-}"
+    __ushunit_nn_message="${1}"
     shift
   fi
-  __ushunit_nn_actual="${1:-}"
-  __ushunit_nn_retunc_code=1
+  _ushunit_log_msg "assertNotNull \"${1}\""
 
-  if [ -n "${__ushunit_nn_actual}" ]; then
-    __ushunit_nn_retunc_code=0
-    _ushunit_assert_pass
-  else
-    __ushunit_nn_fail_message="# Failed assertNotNull: ${__ushunit_nn_custom_message}${__ushunit_nn_custom_message:+: }expected not empty string, but got [${__ushunit_nn_actual}]"
-    _ushunit_assert_fail "${__ushunit_nn_fail_message}"
-  fi
-  
-  return "${__ushunit_nn_retunc_code}"
+  [ -n "${1}" ]
+  _ushunit_assert_result assertNotNull "${__ushunit_nn_message}" ${?} \
+    "expected not empty string, but got [${1}]"
 }
 
 # Tests whether a container contains a content.
@@ -247,49 +184,7 @@ assertNotNull()
 #            false on fail
 assertContains()
 {
-  if [ ${#} -lt 2 ] || [ ${#} -gt 4 ]; then
-    _ushunit_exit_fatal "assertContains() requires two to four arguments: ${#} given"
-  fi
-
-  __ushunit_co_custom_message=""
-  __ushunit_co_regex=false
-  if [ ${#} -eq 4 ]; then
-    __ushunit_co_custom_message="${1:-}"
-    shift
-    __ushunit_co_regex="${1}"
-    shift
-  elif [ ${#} -eq 3 ]; then
-    if [ "${1}" = true ] || [ "${1}" = false ]; then
-      __ushunit_co_regex="${1}"
-    else
-      __ushunit_co_custom_message="${1:-}"
-    fi
-    shift
-  fi
-  __ushunit_co_container="${1:-}"
-  __ushunit_co_content="${2:-}"
-  __ushunit_co_retunc_code=1
-  __ushunit_co_grep_option="-F"
-
-  case "${__ushunit_co_regex}" in
-    true) __ushunit_co_grep_option="-E" ;;
-    false) ;;
-    *) _ushunit_exit_fatal "assertContains(): regex argument must be 'true' or 'false': '${__ushunit_co_regex}' given" ;;
-  esac
-
-  # grep exit code: 0 = match, 1 = no match, >1 = error (e.g. invalid regex)
-  printf "%s\n" "${__ushunit_co_container}" | grep -q "${__ushunit_co_grep_option}" -e "${__ushunit_co_content}"
-  __ushunit_co_grep_exit_code=$?
-  if [ "${__ushunit_co_grep_exit_code}" -eq 0 ]; then
-    __ushunit_co_retunc_code=0
-    _ushunit_assert_pass
-  elif [ "${__ushunit_co_grep_exit_code}" -eq 1 ]; then
-    _ushunit_assert_fail "# Failed assertContains: ${__ushunit_co_custom_message}${__ushunit_co_custom_message:+: }expected [${__ushunit_co_container}] to contain [${__ushunit_co_content}]"
-  else
-    _ushunit_assert_fail "# Failed assertContains: ${__ushunit_co_custom_message}${__ushunit_co_custom_message:+: }invalid pattern [${__ushunit_co_content}]"
-  fi
-  
-  return "${__ushunit_co_retunc_code}"
+  _ushunit_assert_contains assertContains false string "$@"
 }
 
 # Tests whether a container does not contain a content.
@@ -303,49 +198,7 @@ assertContains()
 #            false on fail
 assertNotContains()
 {
-  if [ ${#} -lt 2 ] || [ ${#} -gt 4 ]; then
-    _ushunit_exit_fatal "assertNotContains() requires two to four arguments: ${#} given"
-  fi
-
-  __ushunit_nc_custom_message=""
-  __ushunit_nc_regex=false
-  if [ ${#} -eq 4 ]; then
-    __ushunit_nc_custom_message="${1:-}"
-    shift
-    __ushunit_nc_regex="${1}"
-    shift
-  elif [ ${#} -eq 3 ]; then
-    if [ "${1}" = true ] || [ "${1}" = false ]; then
-      __ushunit_nc_regex="${1}"
-    else
-      __ushunit_nc_custom_message="${1:-}"
-    fi
-    shift
-  fi
-  __ushunit_nc_container="${1:-}"
-  __ushunit_nc_content="${2:-}"
-  __ushunit_nc_retunc_code=1
-  __ushunit_nc_grep_option="-F"
-
-  case "${__ushunit_nc_regex}" in
-    true) __ushunit_nc_grep_option="-E" ;;
-    false) ;;
-    *) _ushunit_exit_fatal "assertNotContains(): regex argument must be 'true' or 'false': '${__ushunit_nc_regex}' given" ;;
-  esac
-
-  # grep exit code: 0 = match, 1 = no match, >1 = error (e.g. invalid regex)
-  printf "%s\n" "${__ushunit_nc_container}" | grep -q "${__ushunit_nc_grep_option}" -e "${__ushunit_nc_content}"
-  __ushunit_nc_grep_exit_code=$?
-  if [ "${__ushunit_nc_grep_exit_code}" -eq 1 ]; then
-    __ushunit_nc_retunc_code=0
-    _ushunit_assert_pass
-  elif [ "${__ushunit_nc_grep_exit_code}" -eq 0 ]; then
-    _ushunit_assert_fail "# Failed assertNotContains: ${__ushunit_nc_custom_message}${__ushunit_nc_custom_message:+: }expected [${__ushunit_nc_container}] to not contain [${__ushunit_nc_content}]"
-  else
-    _ushunit_assert_fail "# Failed assertNotContains: ${__ushunit_nc_custom_message}${__ushunit_nc_custom_message:+: }invalid pattern [${__ushunit_nc_content}]"
-  fi
-  
-  return "${__ushunit_nc_retunc_code}"
+  _ushunit_assert_contains assertNotContains true string "$@"
 }
 
 # Tests whether a file contains a content.
@@ -359,54 +212,7 @@ assertNotContains()
 #            false on fail
 assertFileContains()
 {
-  if [ ${#} -lt 2 ] || [ ${#} -gt 4 ]; then
-    _ushunit_exit_fatal "assertFileContains() requires two to four arguments: ${#} given"
-  fi
-
-  __ushunit_ir_custom_message=""
-  __ushunit_ir_regex=false
-  if [ ${#} -eq 4 ]; then
-    __ushunit_ir_custom_message="${1:-}"
-    shift
-    __ushunit_ir_regex="${1}"
-    shift
-  elif [ ${#} -eq 3 ]; then
-    if [ "${1}" = true ] || [ "${1}" = false ]; then
-      __ushunit_ir_regex="${1}"
-    else
-      __ushunit_ir_custom_message="${1:-}"
-    fi
-    shift
-  fi
-  __ushunit_ir_container="${1:-}"
-  __ushunit_ir_content="${2:-}"
-  __ushunit_ir_retunc_code=1
-  __ushunit_ir_grep_option="-F"
-
-  case "${__ushunit_ir_regex}" in
-    true) __ushunit_ir_grep_option="-E" ;;
-    false) ;;
-    *) _ushunit_exit_fatal "assertFileContains(): regex argument must be 'true' or 'false': '${__ushunit_ir_regex}' given" ;;
-  esac
-
-  if [ ! -r "${__ushunit_ir_container}" ] || [ -d "${__ushunit_ir_container}" ]; then
-    _ushunit_assert_fail "# Failed assertFileContains: ${__ushunit_ir_custom_message}${__ushunit_ir_custom_message:+: }file [${__ushunit_ir_container}] cannot be read"
-    return 1
-  fi
-
-  # grep exit code: 0 = match, 1 = no match, >1 = error (e.g. invalid regex)
-  grep -q "${__ushunit_ir_grep_option}" -e "${__ushunit_ir_content}" "${__ushunit_ir_container}"
-  __ushunit_ir_grep_exit_code=$?
-  if [ "${__ushunit_ir_grep_exit_code}" -eq 0 ]; then
-    __ushunit_ir_retunc_code=0
-    _ushunit_assert_pass
-  elif [ "${__ushunit_ir_grep_exit_code}" -eq 1 ]; then
-    _ushunit_assert_fail "# Failed assertFileContains: ${__ushunit_ir_custom_message}${__ushunit_ir_custom_message:+: }expected [${__ushunit_ir_container}] to contain [${__ushunit_ir_content}]"
-  else
-    _ushunit_assert_fail "# Failed assertFileContains: ${__ushunit_ir_custom_message}${__ushunit_ir_custom_message:+: }invalid pattern [${__ushunit_ir_content}]"
-  fi
-  
-  return "${__ushunit_ir_retunc_code}"
+  _ushunit_assert_contains assertFileContains false file "$@"
 }
 
 # Tests whether a file does not contain a content.
@@ -420,54 +226,7 @@ assertFileContains()
 #            false on fail
 assertFileNotContains()
 {
-  if [ ${#} -lt 2 ] || [ ${#} -gt 4 ]; then
-    _ushunit_exit_fatal "assertFileNotContains() requires two to four arguments: ${#} given"
-  fi
-
-  __ushunit_in_custom_message=""
-  __ushunit_in_regex=false
-  if [ ${#} -eq 4 ]; then
-    __ushunit_in_custom_message="${1:-}"
-    shift
-    __ushunit_in_regex="${1}"
-    shift
-  elif [ ${#} -eq 3 ]; then
-    if [ "${1}" = true ] || [ "${1}" = false ]; then
-      __ushunit_in_regex="${1}"
-    else
-      __ushunit_in_custom_message="${1:-}"
-    fi
-    shift
-  fi
-  __ushunit_in_container="${1:-}"
-  __ushunit_in_content="${2:-}"
-  __ushunit_in_retunc_code=1
-  __ushunit_in_grep_option="-F"
-
-  case "${__ushunit_in_regex}" in
-    true) __ushunit_in_grep_option="-E" ;;
-    false) ;;
-    *) _ushunit_exit_fatal "assertFileNotContains(): regex argument must be 'true' or 'false': '${__ushunit_in_regex}' given" ;;
-  esac
-
-  if [ ! -r "${__ushunit_in_container}" ] || [ -d "${__ushunit_in_container}" ]; then
-    _ushunit_assert_fail "# Failed assertFileNotContains: ${__ushunit_in_custom_message}${__ushunit_in_custom_message:+: }file [${__ushunit_in_container}] cannot be read"
-    return 1
-  fi
-
-  # grep exit code: 0 = match, 1 = no match, >1 = error (e.g. invalid regex)
-  grep -q "${__ushunit_in_grep_option}" -e "${__ushunit_in_content}" "${__ushunit_in_container}"
-  __ushunit_in_grep_exit_code=$?
-  if [ "${__ushunit_in_grep_exit_code}" -eq 1 ]; then
-    __ushunit_in_retunc_code=0
-    _ushunit_assert_pass
-  elif [ "${__ushunit_in_grep_exit_code}" -eq 0 ]; then
-    _ushunit_assert_fail "# Failed assertFileNotContains: ${__ushunit_in_custom_message}${__ushunit_in_custom_message:+: }expected [${__ushunit_in_container}] to not contain [${__ushunit_in_content}]"
-  else
-    _ushunit_assert_fail "# Failed assertFileNotContains: ${__ushunit_in_custom_message}${__ushunit_in_custom_message:+: }invalid pattern [${__ushunit_in_content}]"
-  fi
-  
-  return "${__ushunit_in_retunc_code}"
+  _ushunit_assert_contains assertFileNotContains true file "$@"
 }
 
 # Test whether a file exists.
@@ -479,27 +238,17 @@ assertFileNotContains()
 #            false on fail
 assertFileExists()
 {
-  if [ ${#} -lt 1 ] || [ ${#} -gt 2 ]; then
-    _ushunit_exit_fatal "assertFileExists() requires one or two arguments: ${#} given"
-  fi
-
-  __ushunit_fe_custom_message=""
+  _ushunit_check_arity assertFileExists 1 2 ${#}
+  __ushunit_fe_message=""
   if [ ${#} -eq 2 ]; then
-    __ushunit_fe_custom_message="${1:-}"
+    __ushunit_fe_message="${1}"
     shift
   fi
-  __ushunit_fe_file="${1:-}"
-  __ushunit_fe_retunc_code=1
+  _ushunit_log_msg "assertFileExists \"${1}\""
 
-  if [ -f "${__ushunit_fe_file}" ]; then
-    __ushunit_fe_retunc_code=0
-    _ushunit_assert_pass
-  else
-    __ushunit_fe_fail_message="# Failed assertFileExists: ${__ushunit_fe_custom_message}${__ushunit_fe_custom_message:+: }expected [${__ushunit_fe_file}] to exist"
-    _ushunit_assert_fail "${__ushunit_fe_fail_message}"
-  fi
-  
-  return "${__ushunit_fe_retunc_code}"
+  [ -f "${1}" ]
+  _ushunit_assert_result assertFileExists "${__ushunit_fe_message}" ${?} \
+    "expected [${1}] to exist"
 }
 
 # Test whether a file does not exist.
@@ -511,27 +260,17 @@ assertFileExists()
 #            false on fail
 assertFileNotExists()
 {
-  if [ ${#} -lt 1 ] || [ ${#} -gt 2 ]; then
-    _ushunit_exit_fatal "assertFileNotExists() requires one or two arguments: ${#} given"
-  fi
-
-  __ushunit_fn_custom_message=""
+  _ushunit_check_arity assertFileNotExists 1 2 ${#}
+  __ushunit_fn_message=""
   if [ ${#} -eq 2 ]; then
-    __ushunit_fn_custom_message="${1:-}"
+    __ushunit_fn_message="${1}"
     shift
   fi
-  __ushunit_fn_file="${1:-}"
-  __ushunit_fn_retunc_code=1
+  _ushunit_log_msg "assertFileNotExists \"${1}\""
 
-  if [ -f "${__ushunit_fn_file}" ]; then
-    __ushunit_fn_fail_message="# Failed assertFileNotExists: ${__ushunit_fn_custom_message}${__ushunit_fn_custom_message:+: }expected [${__ushunit_fn_file}] to not exist"
-    _ushunit_assert_fail "${__ushunit_fn_fail_message}"
-  else
-    __ushunit_fn_retunc_code=0
-    _ushunit_assert_pass
-  fi
-  
-  return "${__ushunit_fn_retunc_code}"
+  [ ! -f "${1}" ]
+  _ushunit_assert_result assertFileNotExists "${__ushunit_fn_message}" ${?} \
+    "expected [${1}] to not exist"
 }
 
 # Test whether a directory exists.
@@ -543,27 +282,17 @@ assertFileNotExists()
 #            false on fail
 assertDirectoryExists()
 {
-  if [ ${#} -lt 1 ] || [ ${#} -gt 2 ]; then
-    _ushunit_exit_fatal "assertDirectoryExists() requires one or two arguments: ${#} given"
-  fi
-
-  __ushunit_de_custom_message=""
+  _ushunit_check_arity assertDirectoryExists 1 2 ${#}
+  __ushunit_de_message=""
   if [ ${#} -eq 2 ]; then
-    __ushunit_de_custom_message="${1:-}"
+    __ushunit_de_message="${1}"
     shift
   fi
-  __ushunit_de_directory="${1:-}"
-  __ushunit_de_retunc_code=1
+  _ushunit_log_msg "assertDirectoryExists \"${1}\""
 
-  if [ -d "${__ushunit_de_directory}" ]; then
-    __ushunit_de_retunc_code=0
-    _ushunit_assert_pass
-  else
-    __ushunit_de_fail_message="# Failed assertDirectoryExists: ${__ushunit_de_custom_message}${__ushunit_de_custom_message:+: }expected [${__ushunit_de_directory}] to exist"
-    _ushunit_assert_fail "${__ushunit_de_fail_message}"
-  fi
-  
-  return "${__ushunit_de_retunc_code}"
+  [ -d "${1}" ]
+  _ushunit_assert_result assertDirectoryExists "${__ushunit_de_message}" ${?} \
+    "expected [${1}] to exist"
 }
 
 # Test whether a directory does not exist.
@@ -575,27 +304,17 @@ assertDirectoryExists()
 #            false on fail
 assertDirectoryNotExists()
 {
-  if [ ${#} -lt 1 ] || [ ${#} -gt 2 ]; then
-    _ushunit_exit_fatal "assertDirectoryNotExists() requires one or two arguments: ${#} given"
-  fi
-
-  __ushunit_dn_custom_message=""
+  _ushunit_check_arity assertDirectoryNotExists 1 2 ${#}
+  __ushunit_dn_message=""
   if [ ${#} -eq 2 ]; then
-    __ushunit_dn_custom_message="${1:-}"
+    __ushunit_dn_message="${1}"
     shift
   fi
-  __ushunit_dn_directory="${1:-}"
-  __ushunit_dn_retunc_code=1
+  _ushunit_log_msg "assertDirectoryNotExists \"${1}\""
 
-  if [ -d "${__ushunit_dn_directory}" ]; then
-    __ushunit_dn_fail_message="# Failed assertDirectoryNotExists: ${__ushunit_dn_custom_message}${__ushunit_dn_custom_message:+: }expected [${__ushunit_dn_directory}] to not exist"
-    _ushunit_assert_fail "${__ushunit_dn_fail_message}"
-  else
-    __ushunit_dn_retunc_code=0
-    _ushunit_assert_pass
-  fi
-  
-  return "${__ushunit_dn_retunc_code}"
+  [ ! -d "${1}" ]
+  _ushunit_assert_result assertDirectoryNotExists "${__ushunit_dn_message}" ${?} \
+    "expected [${1}] to not exist"
 }
 
 # Skip test.
@@ -650,23 +369,138 @@ _ushunit_test_fail()
   __USHUNIT_CURRENT_TEST_EXIT_CODE=1
 }
 
-# Perform exit of the program.
+# Abort the run if an assert was called with a wrong number of arguments.
 # Arguments:
-#   string exit_code: exit code (default: 2)
-#   string message: error message
+#   string name: assert name
+#   integer min: minimum number of arguments
+#   integer max: maximum number of arguments
+#   integer given: number of arguments given
 # Returns:
-#   none
-_ushunit_exit_fatal()
+#   none (exits with code 2 on error)
+_ushunit_check_arity()
 {
-  __ushunit_ef_exit_code=2
-  if [ ${#} -eq 2 ]; then
-    __ushunit_ef_exit_code="${1:-}"
+  if [ "${4}" -lt "${2}" ] || [ "${4}" -gt "${3}" ]; then
+    _ushunit_exit_fatal "${1}() requires ${2} to ${3} arguments: ${4} given"
+  fi
+}
+
+# Record the result of an assert.
+# Arguments:
+#   string name: assert name
+#   string message: custom failure message (may be empty)
+#   integer result: 0 if the assert passed, anything else if it failed
+#   string detail: failure detail
+# Returns:
+#   boolean: true if the assert passed
+#            false if the assert failed
+_ushunit_assert_result()
+{
+  if [ "${3}" -eq 0 ]; then
+    _ushunit_assert_pass
+    return 0
+  fi
+  _ushunit_assert_fail "# Failed ${1}: ${2}${2:+: }${4}"
+  return 1
+}
+
+# Implementation shared by assertContains, assertNotContains,
+# assertFileContains and assertFileNotContains.
+# Arguments:
+#   string name: assert name
+#   boolean negate: true for the "Not" variants
+#   string source: "string" (container is a value) or "file" (a file path)
+#   ...: the arguments given to the assert: [message] [regex] container content
+# Returns:
+#   boolean: true on success
+#            false on fail
+_ushunit_assert_contains()
+{
+  __ushunit_ac_name="${1}"
+  __ushunit_ac_negate="${2}"
+  __ushunit_ac_source="${3}"
+  shift 3
+  _ushunit_check_arity "${__ushunit_ac_name}" 2 4 ${#}
+
+  __ushunit_ac_message=""
+  __ushunit_ac_regex=false
+  if [ ${#} -eq 4 ]; then
+    __ushunit_ac_message="${1}"
+    __ushunit_ac_regex="${2}"
+    shift 2
+  elif [ ${#} -eq 3 ]; then
+    # with three arguments the first one is the regex flag if it is a
+    # boolean, otherwise it is the message
+    case "${1}" in
+      true|false) __ushunit_ac_regex="${1}" ;;
+      *) __ushunit_ac_message="${1}" ;;
+    esac
     shift
   fi
-  __ushunit_ef_message="${1:-}"
+  __ushunit_ac_container="${1}"
+  __ushunit_ac_content="${2}"
 
-  printf "%s: %s\n" "${0}" "${__ushunit_ef_message}"
-  exit "${__ushunit_ef_exit_code}"
+  case "${__ushunit_ac_regex}" in
+    true|false) ;;
+    *) _ushunit_exit_fatal "${__ushunit_ac_name}(): regex argument must be 'true' or 'false': '${__ushunit_ac_regex}' given" ;;
+  esac
+
+  _ushunit_log_msg "${__ushunit_ac_name} ${__ushunit_ac_regex} \"${__ushunit_ac_container}\" \"${__ushunit_ac_content}\""
+
+  if [ "${__ushunit_ac_source}" = "file" ] \
+    && { [ ! -r "${__ushunit_ac_container}" ] || [ -d "${__ushunit_ac_container}" ]; }; then
+    _ushunit_assert_result "${__ushunit_ac_name}" "${__ushunit_ac_message}" 1 \
+      "file [${__ushunit_ac_container}] cannot be read"
+    return 1
+  fi
+
+  # __ushunit_ac_found: 0 = found, 1 = not found, >1 = error (e.g. invalid
+  # regex), following grep exit codes
+  if [ "${__ushunit_ac_source}" = "string" ] && [ "${__ushunit_ac_regex}" = false ]; then
+    # literal substring match without forking grep. The quoted expansion is
+    # matched literally, and a multi-line content must match as a whole.
+    case "${__ushunit_ac_container}" in
+      *"${__ushunit_ac_content}"*) __ushunit_ac_found=0 ;;
+      *) __ushunit_ac_found=1 ;;
+    esac
+  else
+    __ushunit_ac_grep_option="-F"
+    if [ "${__ushunit_ac_regex}" = true ]; then
+      __ushunit_ac_grep_option="-E"
+    fi
+    if [ "${__ushunit_ac_source}" = "file" ]; then
+      grep -q "${__ushunit_ac_grep_option}" -e "${__ushunit_ac_content}" "${__ushunit_ac_container}"
+    else
+      printf "%s\n" "${__ushunit_ac_container}" | grep -q "${__ushunit_ac_grep_option}" -e "${__ushunit_ac_content}"
+    fi
+    __ushunit_ac_found=${?}
+  fi
+
+  if [ "${__ushunit_ac_found}" -gt 1 ]; then
+    _ushunit_assert_result "${__ushunit_ac_name}" "${__ushunit_ac_message}" 1 \
+      "invalid pattern [${__ushunit_ac_content}]"
+  elif ${__ushunit_ac_negate}; then
+    [ "${__ushunit_ac_found}" -eq 1 ]
+    _ushunit_assert_result "${__ushunit_ac_name}" "${__ushunit_ac_message}" ${?} \
+      "expected [${__ushunit_ac_container}] to not contain [${__ushunit_ac_content}]"
+  else
+    [ "${__ushunit_ac_found}" -eq 0 ]
+    _ushunit_assert_result "${__ushunit_ac_name}" "${__ushunit_ac_message}" ${?} \
+      "expected [${__ushunit_ac_container}] to contain [${__ushunit_ac_content}]"
+  fi
+}
+
+# Print an error message and exit with code 2.
+# The message goes to file descriptor 8 (the original stderr saved at
+# startup), so it is shown even when called from within a test, whose
+# output is redirected.
+# Arguments:
+#   string message: error message
+# Returns:
+#   none (exits with code 2)
+_ushunit_exit_fatal()
+{
+  printf "%s: %s\n" "${0}" "${1:-}" >&8
+  exit 2
 }
 
 # Create a temporary directory to store various run-time files in.
@@ -713,11 +547,6 @@ _ushunit_mktemp()
 }
 
 # Clean up temporary directory.
-# Arguments:
-#   none
-# Returns:
-#   integer: exit code 2
-# Clean up temporary directory.
 # Uses the private __USHUNIT_TEMP_DIR (never the exposed USHUNIT_TEMP_DIR,
 # which test code is free to change) so that only the directory created by
 # ushunit itself can be removed.
@@ -731,12 +560,16 @@ _ushunit_clean_up()
     return 0
   fi
   if ${__USHUNIT_DEBUG_MODE}; then
-    printf "Temporary data directory not removed '%s'\n" "${__USHUNIT_TEMP_DIR}"
-  elif echo "${__USHUNIT_TEMP_DIR}" | grep -q -F "ushunit"; then
-    rm -rf "${__USHUNIT_TEMP_DIR}" >/dev/null 2>/dev/null
-    if [ -d "${__USHUNIT_TEMP_DIR}" ]; then
-      _ushunit_exit_fatal "cannot remove temporary directory '${__USHUNIT_TEMP_DIR}'"
-    fi
+    printf "Temporary data directory not removed '%s'\n" "${__USHUNIT_TEMP_DIR}" >&8
+  else
+    case "${__USHUNIT_TEMP_DIR}" in
+      *ushunit*)
+        rm -rf "${__USHUNIT_TEMP_DIR}" >/dev/null 2>/dev/null
+        if [ -d "${__USHUNIT_TEMP_DIR}" ]; then
+          _ushunit_exit_fatal "cannot remove temporary directory '${__USHUNIT_TEMP_DIR}'"
+        fi
+        ;;
+    esac
   fi
   __USHUNIT_TEMP_DIR=""
 }
@@ -750,7 +583,7 @@ _ushunit_clean_up()
 _ushunit_terminate()
 {
   __USHUNIT_CURRENT_CONTEXT=""
-  printf "\n%s\n" "Caught signal! Cleaning up and quitting..."
+  printf "\n%s\n" "Caught signal! Cleaning up and quitting..." >&8
   exit 2
 }
 
@@ -759,8 +592,8 @@ _ushunit_terminate()
 # so an 'exit' called by a test, a hook or the test file itself would end the
 # run silently, possibly with exit code 0. This handler reports that case as
 # a failure, forces exit code 2 and removes the temporary directory.
-# Output goes to file descriptor 9 (the original stdout saved at startup)
-# because some shells keep the test's redirection to the log file active
+# Output goes to file descriptors 9 and 8 (the original stdout and stderr
+# saved at startup) because some shells keep the test's redirections active
 # while the trap runs.
 # Arguments:
 #   integer exit_code: exit code the shell is exiting with
@@ -782,7 +615,7 @@ _ushunit_on_exit()
       ;;
     *)
       printf "%s: %s: %s terminated by exit [%s]\n" "${0}" "${__ushunit_rt_test_file}" \
-        "${__USHUNIT_CURRENT_CONTEXT}" "${__ushunit_oe_exit_code}" >&9
+        "${__USHUNIT_CURRENT_CONTEXT}" "${__ushunit_oe_exit_code}" >&8
       __USHUNIT_CURRENT_CONTEXT=""
       __ushunit_oe_exit_code=2
       ;;
@@ -794,15 +627,16 @@ _ushunit_on_exit()
   exit "${__ushunit_oe_exit_code}"
 }
 
-# Write message to log file.
+# Write message to the log file (debug mode only).
 # Arguments:
 #   string message: log message
 # Returns:
 #   None
 _ushunit_log_msg()
 {
-  __ushunit_lm_message="${1:-}"
-  printf "%s\n" "${__ushunit_lm_message}" >>"${__USHUNIT_TEMP_DIR}/${__USHUNIT_LOG_FILE}"
+  if ${__USHUNIT_DEBUG_MODE}; then
+    printf "%s\n" "${1:-}" >>"${__USHUNIT_TEST_OUTPUT}"
+  fi
 }
 
 # List the test functions defined in a test file, one per line.
@@ -945,9 +779,7 @@ _ushunit_run_test_file()
     _ushunit_run_hook setUp
 
     __USHUNIT_CURRENT_CONTEXT="test"
-    "${__ushunit_rt_test}" \
-      >>"${__USHUNIT_TEMP_DIR}/${__USHUNIT_LOG_FILE}" \
-      2>>"${__USHUNIT_TEMP_DIR}/${__USHUNIT_LOG_FILE}"
+    "${__ushunit_rt_test}" >>"${__USHUNIT_TEST_OUTPUT}" 2>&1
     __ushunit_rt_test_return_code=$?
     __USHUNIT_CURRENT_CONTEXT=""
 
@@ -967,13 +799,11 @@ _ushunit_run_test_file()
 
   set -u
 
-  # store statistics into temp files (read by the parent shell when running
-  # with isolation enabled)
-  printf "%s" "${__ushunit_rt_tests_passed}" >"${__USHUNIT_TEMP_DIR}/tests_passed"
-  printf "%s" "${__ushunit_rt_tests_failed}" >"${__USHUNIT_TEMP_DIR}/tests_failed"
-  printf "%s" "${__ushunit_rt_tests_skipped}" >"${__USHUNIT_TEMP_DIR}/tests_skipped"
-  printf "%s" "${__ushunit_rt_asserts_passed}" >"${__USHUNIT_TEMP_DIR}/asserts_passed"
-  printf "%s" "${__ushunit_rt_asserts_failed}" >"${__USHUNIT_TEMP_DIR}/asserts_failed"
+  # store statistics into a temp file (the only way to pass them to the
+  # parent shell when running with isolation enabled)
+  printf "%s %s %s %s %s\n" "${__ushunit_rt_tests_passed}" "${__ushunit_rt_tests_failed}" \
+    "${__ushunit_rt_tests_skipped}" "${__ushunit_rt_asserts_passed}" \
+    "${__ushunit_rt_asserts_failed}" >"${__USHUNIT_TEMP_DIR}/${__USHUNIT_STATS_FILE}"
 
   return "${__ushunit_rt_exit_code}"
 }
@@ -986,11 +816,7 @@ _ushunit_run_test_file()
 #   none
 _ushunit_reset_stats()
 {
-  printf "0" >"${__USHUNIT_TEMP_DIR}/tests_passed"
-  printf "0" >"${__USHUNIT_TEMP_DIR}/tests_failed"
-  printf "0" >"${__USHUNIT_TEMP_DIR}/tests_skipped"
-  printf "0" >"${__USHUNIT_TEMP_DIR}/asserts_passed"
-  printf "0" >"${__USHUNIT_TEMP_DIR}/asserts_failed"
+  printf "0 0 0 0 0\n" >"${__USHUNIT_TEMP_DIR}/${__USHUNIT_STATS_FILE}"
 }
 
 # Print the command line usage for the program.
@@ -1023,6 +849,11 @@ Positional Arguments:
 "
 }
 
+# keep a copy of the original stdout (9) and stderr (8): test output is
+# redirected, but error messages and the report of an unexpected exit must
+# still reach the user
+exec 9>&1 8>&2
+
 # remove all existing aliases
 \unalias -a
 
@@ -1034,9 +865,6 @@ LANG=C
 export LANG
 LC_ALL=C
 export LC_ALL
-
-# get current working dir
-__USHUNIT_CWD=`dirname "${0}"`
 
 # set path
 __ushunit_path="/usr/xpg4/bin:/usr/xpg6/bin:/bin:/sbin:/usr/bin:/usr/sbin:/usr/local/bin"
@@ -1051,7 +879,11 @@ __USHUNIT_VERSION="1.0.0"
 __USHUNIT_TEST_FUNCTION_NAME_REGEX="^ *function test.*\(\)|^ *test.*\(\)"
 __USHUNIT_DEBUG_MODE=false
 __USHUNIT_LOG_FILE="debug.log"
+__USHUNIT_STATS_FILE="stats"
 __USHUNIT_TEMP_DIR=""
+# where test output and debug messages go: the log file in debug mode,
+# /dev/null otherwise
+__USHUNIT_TEST_OUTPUT="/dev/null"
 # what is running right now: "" (ushunit itself), "test", "test file" or
 # "<hook>()". Used by _ushunit_on_exit to detect an unexpected exit.
 __USHUNIT_CURRENT_CONTEXT=""
@@ -1142,8 +974,9 @@ __USHUNIT_TEMP_DIR=`_ushunit_mktemp "${__ushunit_temp_dir}"` || _ushunit_exit_fa
 # shellcheck disable=SC2034 # used by test files
 USHUNIT_TEMP_DIR="${__USHUNIT_TEMP_DIR}"
 
-# keep a copy of the original stdout for _ushunit_on_exit
-exec 9>&1
+if ${__USHUNIT_DEBUG_MODE}; then
+  __USHUNIT_TEST_OUTPUT="${__USHUNIT_TEMP_DIR}/${__USHUNIT_LOG_FILE}"
+fi
 
 # report unexpected exits and always remove the temporary directory
 trap '_ushunit_on_exit "$?"' EXIT
@@ -1182,12 +1015,12 @@ for __ushunit_test_file in "${@}"; do
     exit "${__ushunit_exit_code}"
   fi
 
-  # retrieve statistics from current test file
-  __ushunit_tests_passed_from_file=`cat "${__USHUNIT_TEMP_DIR}/tests_passed"`
-  __ushunit_tests_failed_from_file=`cat "${__USHUNIT_TEMP_DIR}/tests_failed"`
-  __ushunit_tests_skipped_from_file=`cat "${__USHUNIT_TEMP_DIR}/tests_skipped"`
-  __ushunit_asserts_passed_from_file=`cat "${__USHUNIT_TEMP_DIR}/asserts_passed"`
-  __ushunit_asserts_failed_from_file=`cat "${__USHUNIT_TEMP_DIR}/asserts_failed"`
+  # retrieve statistics from current test file (numbers only, so 'read'
+  # without -r is safe; -r is not supported by the old Bourne shell)
+  # shellcheck disable=SC2162
+  read __ushunit_tests_passed_from_file __ushunit_tests_failed_from_file \
+    __ushunit_tests_skipped_from_file __ushunit_asserts_passed_from_file \
+    __ushunit_asserts_failed_from_file <"${__USHUNIT_TEMP_DIR}/${__USHUNIT_STATS_FILE}"
 
   __ushunit_tests_passed=`expr "${__ushunit_tests_passed}" + "${__ushunit_tests_passed_from_file}"`
   __ushunit_tests_failed=`expr "${__ushunit_tests_failed}" + "${__ushunit_tests_failed_from_file}"`
@@ -1196,8 +1029,10 @@ for __ushunit_test_file in "${@}"; do
   __ushunit_asserts_failed=`expr "${__ushunit_asserts_failed}" + "${__ushunit_asserts_failed_from_file}"`
   __ushunit_asserts_total=`expr "${__ushunit_asserts_total}" + "${__ushunit_asserts_passed_from_file}" + "${__ushunit_asserts_failed_from_file}"`
 
-  __ushunit_tests_count=`_ushunit_list_tests "${__ushunit_test_file}" "${__ushunit_filter}" | grep -c .`
-  __ushunit_current_test_number=`expr "${__ushunit_tests_count}" + "${__ushunit_current_test_number}"`
+  # every listed test is reported exactly once: passed, failed or skipped
+  __ushunit_current_test_number=`expr "${__ushunit_current_test_number}" \
+    + "${__ushunit_tests_passed_from_file}" + "${__ushunit_tests_failed_from_file}" \
+    + "${__ushunit_tests_skipped_from_file}"`
   
 done
 

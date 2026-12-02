@@ -141,3 +141,16 @@ test_commandExists_does_not_evaluate_argument()
   assertEquals 1 "$?"
   assertFileNotExists "${USHUNIT_TEMP_DIR}/injected"
 }
+
+test_assertContains_multiline_content_is_matched_literally()
+{
+  # grep -F would treat each line of the content as an alternative pattern
+  assertFalse 'assertContains "abc" "a
+z"'
+  assertTrue 'assertNotContains "abc" "a
+z"'
+  assertContains "x
+abc
+y" "abc
+y"
+}

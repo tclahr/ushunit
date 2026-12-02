@@ -274,3 +274,82 @@ test_option_error_message_has_no_escape_sequences()
   assertEquals 2 "${__rn_rc}"
   assertNotContains "${__rn_out}" "\\"
 }
+
+test_failure_messages_format()
+{
+  _rn_fixture f.sh \
+    'test_a() {' \
+    '  assertEquals "m" a b' \
+    '  assertNotEquals "m" a a' \
+    '  assertTrue "m" false' \
+    '  assertFalse "m" true' \
+    '  assertNull "m" x' \
+    '  assertNotNull "m" ""' \
+    '  assertContains "m" abc z' \
+    '  assertNotContains "m" true abc "^a"' \
+    '  assertFileContains "m" true ./f.sh "^no_such_line$"' \
+    '  assertFileNotContains "m" ./f.sh "test_a"' \
+    '  assertFileExists "m" /nonexistent/ushunit' \
+    '  assertFileNotExists "m" ./f.sh' \
+    '  assertDirectoryExists "m" /nonexistent/ushunit' \
+    '  assertDirectoryNotExists "m" .' \
+    '}'
+  _rn_run ./f.sh
+  assertEquals 1 "${__rn_rc}"
+  assertContains "${__rn_out}" "  # Failed assertEquals: m: expected [a], but got [b]"
+  assertContains "${__rn_out}" "  # Failed assertNotEquals: m: expected not [a]"
+  assertContains "${__rn_out}" "  # Failed assertTrue: m: condition [false] expected to evaluate as true, but evaluated as false"
+  assertContains "${__rn_out}" "  # Failed assertFalse: m: condition [true] expected to evaluate as false, but evaluated as true"
+  assertContains "${__rn_out}" "  # Failed assertNull: m: expected empty string, but got [x]"
+  assertContains "${__rn_out}" "  # Failed assertNotNull: m: expected not empty string, but got []"
+  assertContains "${__rn_out}" "  # Failed assertContains: m: expected [abc] to contain [z]"
+  assertContains "${__rn_out}" "  # Failed assertNotContains: m: expected [abc] to not contain [^a]"
+  assertContains "${__rn_out}" "  # Failed assertFileContains: m: expected [./f.sh] to contain [^no_such_line$]"
+  assertContains "${__rn_out}" "  # Failed assertFileNotContains: m: expected [./f.sh] to not contain [test_a]"
+  assertContains "${__rn_out}" "  # Failed assertFileExists: m: expected [/nonexistent/ushunit] to exist"
+  assertContains "${__rn_out}" "  # Failed assertFileNotExists: m: expected [./f.sh] to not exist"
+  assertContains "${__rn_out}" "  # Failed assertDirectoryExists: m: expected [/nonexistent/ushunit] to exist"
+  assertContains "${__rn_out}" "  # Failed assertDirectoryNotExists: m: expected [.] to not exist"
+  assertContains "${__rn_out}" "Failed: 1 (14 asserts)"
+}
+
+test_fatal_errors_go_to_stderr()
+{
+  __rn_stdout=`cd "${__rn_dir}" && "${__rn_bin}" ./missing.sh 2>/dev/null`
+  assertNull "${__rn_stdout}"
+}
+
+test_fatal_error_inside_test_is_shown()
+{
+  _rn_fixture f.sh \
+    'test_a() { assertEquals a; }'
+  _rn_run ./f.sh
+  assertEquals 2 "${__rn_rc}"
+  assertContains "${__rn_out}" "assertEquals() requires"
+  assertContains "${__rn_out}" "not ok 1 - test_a"
+}
+
+test_debug_log_keeps_test_output_and_asserts()
+{
+  mkdir "${__rn_dir}/tmp"
+  _rn_fixture f.sh \
+    'test_a() { echo "hello from test"; assertNull ""; assertEquals a a; }'
+  _rn_run --debug -t "${__rn_dir}/tmp" ./f.sh
+  assertEquals 0 "${__rn_rc}"
+  for __rn_log in "${__rn_dir}"/tmp/ushunit.*/debug.log; do :; done
+  assertFileContains "${__rn_log}" "hello from test"
+  assertFileContains "${__rn_log}" "assertEquals"
+  assertFileContains "${__rn_log}" "assertNull"
+}
+
+test_test_numbers_continue_across_files()
+{
+  _rn_fixture p.sh \
+    'test_p1() { assertEquals a a; }' \
+    'test_p2() { skipTest; }'
+  _rn_fixture q.sh \
+    'test_q1() { assertEquals a b; }'
+  _rn_run ./p.sh ./q.sh
+  assertContains "${__rn_out}" "not ok 3 - test_q1"
+  assertContains "${__rn_out}" "# Ran 3 tests (2 asserts). Passed: 1 (1 asserts). Failed: 1 (1 asserts). Skipped: 1."
+}
