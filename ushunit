@@ -551,7 +551,9 @@ _ushunit_mktemp()
     return 1
   fi
 
-  if mktemp -d "${__ushunit_mt_path}/ushunit.XXXXXX" 2>/dev/null; then
+  # run in a subshell: the AIX Bourne shell prints "mktemp: not found" even
+  # when stderr of the command is redirected
+  if ( mktemp -d "${__ushunit_mt_path}/ushunit.XXXXXX" ) 2>/dev/null; then
     return 0
   fi
 
@@ -632,8 +634,8 @@ _ushunit_on_exit()
   if [ -n "${__USHUNIT_EXIT_CODE}" ]; then
     __ushunit_oe_exit_code="${__USHUNIT_EXIT_CODE}"
   fi
-  # disable the trap ('trap - EXIT' is not supported by the Bourne shell)
-  trap '' EXIT
+  # disable the trap ('trap - 0' is not supported by the Bourne shell)
+  trap '' 0
 
   case "${__USHUNIT_CURRENT_CONTEXT}" in
     "")
@@ -1044,8 +1046,10 @@ if ${__USHUNIT_DEBUG_MODE}; then
 fi
 
 # report unexpected exits and always remove the temporary directory
-trap '_ushunit_on_exit "$?"' EXIT
-trap '_ushunit_terminate' INT TERM HUP
+# (signal numbers: 0 is EXIT, 1 HUP, 2 INT, 15 TERM; the AIX Bourne shell
+# does not accept signal names)
+trap '_ushunit_on_exit "$?"' 0
+trap '_ushunit_terminate' 1 2 15
 
 for __ushunit_test_file in "${@}"; do
   if [ ! -f "${__ushunit_test_file}" ]; then
@@ -1066,7 +1070,7 @@ for __ushunit_test_file in "${@}"; do
     # run tests within a child process (traps are reset in subshells)
     (
       __USHUNIT_IN_SUBSHELL=true
-      trap '_ushunit_on_exit "$?"' EXIT
+      trap '_ushunit_on_exit "$?"' 0
       _ushunit_run_test_file "${__ushunit_current_test_number}" "${__ushunit_test_file}"
       # the explicit exit is required: old ash shells (NetBSD 6) lose the
       # variables set by a function that is the last command of a subshell

@@ -506,6 +506,15 @@ test_runner_avoids_syntax_missing_in_bourne_shell()
   assertNull "${__rn_bad}"
 }
 
+test_runner_traps_use_signal_numbers()
+{
+  # the AIX Bourne shell (/usr/bin/bsh) only accepts signal numbers in
+  # "trap" ("EXIT: bad number"); CI has no such shell, so check the source
+  __rn_bad=`grep -n -E 'trap[[:space:]].*[[:space:]](EXIT|HUP|INT|QUIT|TERM)([[:space:]]|$)' "${__rn_bin}" \
+    | grep -v -E '^[0-9]+:[[:space:]]*#'`
+  assertNull "${__rn_bad}"
+}
+
 test_tab_indented_tests_are_discovered()
 {
   __rn_tab=`printf '\t'`
