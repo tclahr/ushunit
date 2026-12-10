@@ -931,7 +931,7 @@ PATH="${__ushunit_path}:${PATH}"
 export PATH
 
 # global vars
-__USHUNIT_VERSION="2.0.0"
+__USHUNIT_VERSION="2.0.1"
 # test functions: name starting with "test" followed by "()", at the start of
 # a line (indented with spaces and/or tabs), optionally with the "function"
 # keyword. A literal tab is used because "\t" and [[:blank:]] are not
